@@ -2,38 +2,25 @@ package merak.fsm.spi;
 
 /**
  * @author zshuo336@gmail.com
- *
- * Action Type Enum
+ *     <p>Action Type Enum
  */
 public enum ActionType {
 
-    /**
-     * Direct LLM call
-     */
-    LLM,
+  /** Direct LLM call */
+  LLM,
 
-    /**
-     * Invoke an application-provided agent
-     */
-    AGENT,
+  /** Invoke an application-provided agent */
+  AGENT,
 
-    /**
-     * Execute an application-provided workflow
-     */
-    FLOW,
+  /** Execute an application-provided workflow */
+  FLOW,
 
-    /**
-     * Fixed Java method call
-     */
-    FIXED,
+  /** Fixed Java method call */
+  FIXED,
 
-    /**
-     * Composite action (sequence of multiple actions)
-     */
-    COMPOSITE,
+  /** Composite action (sequence of multiple actions) */
+  COMPOSITE,
 
-    /**
-     * No-op action
-     */
-    NOOP
+  /** No-op action */
+  NOOP
 }

@@ -1,17 +1,15 @@
 package merak.fsm.router;
 
-import merak.fsm.definition.TransitionDefinition;
-import merak.fsm.spi.ConditionResult;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import merak.fsm.definition.TransitionDefinition;
+import merak.fsm.spi.ConditionResult;
 
 /**
  * @author zshuo336@gmail.com
- *
- * Route Result - Result of routing decision
- *
+ *     <p>Route Result - Result of routing decision
  * @param <S> State enum type
  */
 @Data
@@ -20,45 +18,32 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class RouteResult<S> {
 
-    /**
-     * Whether a transition was matched
-     */
-    private boolean matched;
+  /** Whether a transition was matched */
+  private boolean matched;
 
-    /**
-     * The matched transition definition
-     */
-    private TransitionDefinition<S> transition;
+  /** The matched transition definition */
+  private TransitionDefinition<S> transition;
 
-    /**
-     * Condition evaluation result
-     */
-    private ConditionResult conditionResult;
+  /** Condition evaluation result */
+  private ConditionResult conditionResult;
 
-    /**
-     * Create a matched result
-     */
-    public static <S> RouteResult<S> matched(TransitionDefinition<S> transition, ConditionResult condResult) {
-        return RouteResult.<S>builder()
-                .matched(true)
-                .transition(transition)
-                .conditionResult(condResult)
-                .build();
-    }
+  /** Create a matched result */
+  public static <S> RouteResult<S> matched(
+      TransitionDefinition<S> transition, ConditionResult condResult) {
+    return RouteResult.<S>builder()
+        .matched(true)
+        .transition(transition)
+        .conditionResult(condResult)
+        .build();
+  }
 
-    /**
-     * Create a not-matched result
-     */
-    public static <S> RouteResult<S> notMatched() {
-        return RouteResult.<S>builder()
-                .matched(false)
-                .build();
-    }
+  /** Create a not-matched result */
+  public static <S> RouteResult<S> notMatched() {
+    return RouteResult.<S>builder().matched(false).build();
+  }
 
-    /**
-     * Get target state from transition
-     */
-    public S getTargetState() {
-        return transition != null ? transition.getTarget() : null;
-    }
+  /** Get target state from transition */
+  public S getTargetState() {
+    return transition != null ? transition.getTarget() : null;
+  }
 }

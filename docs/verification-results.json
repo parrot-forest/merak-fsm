@@ -1,0 +1,320 @@
+{
+  "author": "zshuo336@gmail.com",
+  "date": "2026-12-07",
+  "baseline": "7b4a21840c32da3773a8f00aab95abc32a0383a8",
+  "builds": {
+    "17": {
+      "maven": "3.9.9",
+      "profiles": [
+        "quality",
+        "release",
+        "sbom"
+      ],
+      "tests": {
+        "tests": 541,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "modules": {
+        "merak-fsm-core": {
+          "tests": {
+            "tests": 473,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          "coverage": {
+            "BRANCH": {
+              "covered": 619,
+              "missed": 158,
+              "percent": 79.67
+            },
+            "LINE": {
+              "covered": 1316,
+              "missed": 107,
+              "percent": 92.48
+            }
+          }
+        },
+        "merak-fsm-spring": {
+          "tests": {
+            "tests": 64,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          "coverage": {
+            "BRANCH": {
+              "covered": 86,
+              "missed": 22,
+              "percent": 79.63
+            },
+            "LINE": {
+              "covered": 227,
+              "missed": 12,
+              "percent": 94.98
+            }
+          }
+        },
+        "examples/core": {
+          "tests": {
+            "tests": 2,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          "coverage": {
+            "BRANCH": {
+              "covered": 1,
+              "missed": 5,
+              "percent": 16.67
+            },
+            "LINE": {
+              "covered": 47,
+              "missed": 16,
+              "percent": 74.6
+            }
+          }
+        },
+        "examples/spring": {
+          "tests": {
+            "tests": 2,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          "coverage": {
+            "BRANCH": {
+              "covered": 6,
+              "missed": 3,
+              "percent": 66.67
+            },
+            "LINE": {
+              "covered": 19,
+              "missed": 26,
+              "percent": 42.22
+            }
+          }
+        }
+      },
+      "artifactChecks": "License/NOTICE in binary jars; neutral entry paths",
+      "artifacts": [
+        {
+          "path": "merak-fsm-core/target/merak-fsm-core-1.0.0-SNAPSHOT-javadoc.jar",
+          "sha256": "dbe94e235160324f078a52b6b68cb7d22810c28291969e9e34025ed57d7ee6f4"
+        },
+        {
+          "path": "merak-fsm-core/target/merak-fsm-core-1.0.0-SNAPSHOT-sources.jar",
+          "sha256": "ef75ebeec58c81da89129528d42942c6ee9691104bc3cd05b2cc7ff6e1c770e0"
+        },
+        {
+          "path": "merak-fsm-core/target/merak-fsm-core-1.0.0-SNAPSHOT.jar",
+          "sha256": "b46ff3ea4e76aa1359af5480b89737a0106a049e8a8c78aa5e91ee5ff284f4d1"
+        },
+        {
+          "path": "merak-fsm-spring/target/merak-fsm-spring-1.0.0-SNAPSHOT-javadoc.jar",
+          "sha256": "77dd3756fc4cb9777800efd445d71ac2a7f5c8b8cd66e80617276d29065bbc27"
+        },
+        {
+          "path": "merak-fsm-spring/target/merak-fsm-spring-1.0.0-SNAPSHOT-sources.jar",
+          "sha256": "fd5cd655630b161a1997c156b8277fb2085e8fa91d889db367a33007ad808e95"
+        },
+        {
+          "path": "merak-fsm-spring/target/merak-fsm-spring-1.0.0-SNAPSHOT.jar",
+          "sha256": "0b261377aad5e8b07ad4093e6cf95ccc98445eafc2dcff703a2db56ee744870e"
+        },
+        {
+          "path": "examples/core/target/merak-fsm-example-core-1.0.0-SNAPSHOT-sources.jar",
+          "sha256": "c523467520ecefce5ce3d88d29f1bc09d4d4fdab266d644134e96dc4ecfefc66"
+        },
+        {
+          "path": "examples/core/target/merak-fsm-example-core-1.0.0-SNAPSHOT-javadoc.jar",
+          "sha256": "54f907223d3079b1a55423470c20860bb299c338f4658a0486c38093b808458e"
+        },
+        {
+          "path": "examples/core/target/merak-fsm-example-core-1.0.0-SNAPSHOT.jar",
+          "sha256": "ffa8b91000a32d06e9c40538d17b2f95a43c782b500c306f67a712a69c4e2e41"
+        },
+        {
+          "path": "examples/spring/target/merak-fsm-example-spring-1.0.0-SNAPSHOT-sources.jar",
+          "sha256": "54c92a8b2822503b1a07c2b2c3846b939a003329e6103c0076fdce23c2565ce9"
+        },
+        {
+          "path": "examples/spring/target/merak-fsm-example-spring-1.0.0-SNAPSHOT-javadoc.jar",
+          "sha256": "be27d66bfd867574e3323afc54ea2a91c3f8d34e313ca4dd40fc0f96e77f4a18"
+        },
+        {
+          "path": "examples/spring/target/merak-fsm-example-spring-1.0.0-SNAPSHOT.jar",
+          "sha256": "14a85f4b65e2419715499bf2c0bdc215cf99ae274c85671f32085f06c7f30d6b"
+        }
+      ],
+      "sbomComponents": 26
+    },
+    "21": {
+      "maven": "3.9.9",
+      "profiles": [
+        "quality",
+        "release",
+        "sbom"
+      ],
+      "tests": {
+        "tests": 541,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "modules": {
+        "merak-fsm-core": {
+          "tests": {
+            "tests": 473,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          "coverage": {
+            "BRANCH": {
+              "covered": 619,
+              "missed": 158,
+              "percent": 79.67
+            },
+            "LINE": {
+              "covered": 1316,
+              "missed": 107,
+              "percent": 92.48
+            }
+          }
+        },
+        "merak-fsm-spring": {
+          "tests": {
+            "tests": 64,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          "coverage": {
+            "BRANCH": {
+              "covered": 86,
+              "missed": 22,
+              "percent": 79.63
+            },
+            "LINE": {
+              "covered": 227,
+              "missed": 12,
+              "percent": 94.98
+            }
+          }
+        },
+        "examples/core": {
+          "tests": {
+            "tests": 2,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          "coverage": {
+            "BRANCH": {
+              "covered": 1,
+              "missed": 5,
+              "percent": 16.67
+            },
+            "LINE": {
+              "covered": 47,
+              "missed": 16,
+              "percent": 74.6
+            }
+          }
+        },
+        "examples/spring": {
+          "tests": {
+            "tests": 2,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          "coverage": {
+            "BRANCH": {
+              "covered": 6,
+              "missed": 3,
+              "percent": 66.67
+            },
+            "LINE": {
+              "covered": 19,
+              "missed": 26,
+              "percent": 42.22
+            }
+          }
+        }
+      },
+      "artifactChecks": "License/NOTICE in binary jars; neutral entry paths",
+      "artifacts": [
+        {
+          "path": "merak-fsm-core/target/merak-fsm-core-1.0.0-SNAPSHOT-javadoc.jar",
+          "sha256": "064b4c928f96ef81dd3d4395a4286482f1191e6cfaae56487929f5d625a8bc16"
+        },
+        {
+          "path": "merak-fsm-core/target/merak-fsm-core-1.0.0-SNAPSHOT-sources.jar",
+          "sha256": "19062bbf11f8b33789febc697a7e18e7cb8609b96bf43ffd51e8d6dd76d35a6f"
+        },
+        {
+          "path": "merak-fsm-core/target/merak-fsm-core-1.0.0-SNAPSHOT.jar",
+          "sha256": "8ec12cf2972f14e874603c1203e09836f7d7792cb421217b1395ff6b0c2bcc6f"
+        },
+        {
+          "path": "merak-fsm-spring/target/merak-fsm-spring-1.0.0-SNAPSHOT-javadoc.jar",
+          "sha256": "82ec480eb8de3bcb9bae72345f73fec4e4e9bbbcd17f39f7a7053993e13407ff"
+        },
+        {
+          "path": "merak-fsm-spring/target/merak-fsm-spring-1.0.0-SNAPSHOT-sources.jar",
+          "sha256": "fe022ca6a244a2c0593eaaee1f617afa0b1a011cc964b08916fc40319a159536"
+        },
+        {
+          "path": "merak-fsm-spring/target/merak-fsm-spring-1.0.0-SNAPSHOT.jar",
+          "sha256": "9d96d13214fc05ab1668063cb20493c4178eded840449442e2e3cb2359c9baa9"
+        },
+        {
+          "path": "examples/core/target/merak-fsm-example-core-1.0.0-SNAPSHOT-sources.jar",
+          "sha256": "b24f365b4d4cdaf0681f089ba9d4f9795b5d520406d3efe4df3a98e47cd3ed48"
+        },
+        {
+          "path": "examples/core/target/merak-fsm-example-core-1.0.0-SNAPSHOT-javadoc.jar",
+          "sha256": "b7c051d15626492dfb8df69f5a2482c00d5fa17d94915419d8a93df7f92d076d"
+        },
+        {
+          "path": "examples/core/target/merak-fsm-example-core-1.0.0-SNAPSHOT.jar",
+          "sha256": "ee4717f606a29105ae2c9289f7040618b4eef9f0a46ca1ebc92c00a54185243d"
+        },
+        {
+          "path": "examples/spring/target/merak-fsm-example-spring-1.0.0-SNAPSHOT-sources.jar",
+          "sha256": "98f44340ad810f79d54d70f275037edbe3f60211a094ccf4f1d6c003f0ead02b"
+        },
+        {
+          "path": "examples/spring/target/merak-fsm-example-spring-1.0.0-SNAPSHOT-javadoc.jar",
+          "sha256": "6f284b8efbbc1b57e51aebb706370e94fb45d5b58490ffcd6c7cb68bbb3d2b2f"
+        },
+        {
+          "path": "examples/spring/target/merak-fsm-example-spring-1.0.0-SNAPSHOT.jar",
+          "sha256": "924a4ab0584b94e610286d3c3d01ace99005fc2c6bdec9f751e2ec1ecfd91a1e"
+        }
+      ],
+      "sbomComponents": 26
+    }
+  },
+  "examples": {
+    "java": "17.0.8.1",
+    "core": {
+      "exitCode": 0,
+      "observed": "Core example: DONE"
+    },
+    "spring": {
+      "exitCode": 0,
+      "observed": "Spring example: DONE"
+    }
+  },
+  "pythonAuditTests": {
+    "tests": 4,
+    "failures": 0,
+    "errors": 0
+  },
+  "remoteCiExecuted": false
+}

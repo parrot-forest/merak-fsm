@@ -1,146 +1,127 @@
 package merak.fsm.spring.registry;
 
-import merak.fsm.action.ActionExecutor;
-import merak.fsm.condition.AlwaysTrueEvaluator;
-import merak.fsm.condition.RuleConditionEvaluator;
-import merak.fsm.core.StateMachineEngine;
-import merak.fsm.core.StateMachineRegistry;
+import java.time.Clock;
+import java.util.*;
+import merak.fsm.core.*;
 import merak.fsm.definition.StateMachineDefinition;
 import merak.fsm.persistence.InMemoryPersistence;
-import merak.fsm.router.TransitionRouter;
-import merak.fsm.spi.ActionHandler;
-import merak.fsm.spi.ConditionEvaluator;
-import merak.fsm.spi.PersistenceProvider;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import merak.fsm.spi.*;
+import merak.fsm.spring.config.*;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.annotation.Autowired;
-
-import java.util.List;
-import java.util.Map;
+import org.springframework.core.ResolvableType;
 
 /**
- * @author zshuo336@gmail.com
+ * One validated assembly path, machine-scoped extensions and fail-fast initialization.
  *
- * FSM Engine Factory - Creates and registers state machine engines
- * Implements SmartInitializingSingleton to ensure all beans are scanned before initialization
+ * @author zshuo336@gmail.com
  */
-@Slf4j
-@RequiredArgsConstructor
 public class FSMEngineFactory implements SmartInitializingSingleton {
+  private final StateMachineRegistry registry;
+  private final FSMAnnotationScanner scanner;
 
-    private final StateMachineRegistry registry;
-    private final FSMAnnotationScanner scanner;
+  @Autowired(required = false)
+  private List<ConditionEvaluator<?>> conditionEvaluators = List.of();
 
-    @Autowired(required = false)
-    private List<ConditionEvaluator<?>> conditionEvaluators;
+  @Autowired(required = false)
+  private List<ActionHandler<?>> actionHandlers = List.of();
 
-    @Autowired(required = false)
-    private List<ActionHandler<?>> actionHandlers;
+  @Autowired(required = false)
+  private List<FSMContextBinding<?>> contextBindings = List.of();
 
-    @Autowired(required = false)
-    private PersistenceProvider<?, ?> persistenceProvider;
+  @Autowired(required = false)
+  private List<FSMPersistenceBinding<?, ?>> storageBindings = List.of();
 
-    /**
-     * Initialize all scanned state machines after all singleton beans are instantiated
-     */
-    @Override
-    public void afterSingletonsInstantiated() {
-        Map<String, StateMachineDefinition<?>> definitions = scanner.getScannedDefinitions();
+  @Autowired(required = false)
+  private PersistenceProvider<?, ?> persistenceProvider;
 
-        for (Map.Entry<String, StateMachineDefinition<?>> entry : definitions.entrySet()) {
-            String machineId = entry.getKey();
-            StateMachineDefinition<?> definition = entry.getValue();
+  @Autowired(required = false)
+  private FSMProperties properties = new FSMProperties();
 
-            try {
-                createAndRegisterEngine(machineId, definition);
-                log.info("Initialized FSM engine: machineId={}", machineId);
-            } catch (Exception e) {
-                log.error("Failed to initialize FSM engine: machineId={}", machineId, e);
-            }
-        }
-    }
+  @Autowired(required = false)
+  private Clock clock = Clock.systemUTC();
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private void createAndRegisterEngine(String machineId, StateMachineDefinition<?> definition) {
-        // Register definition
-        registry.registerDefinition(definition);
+  public FSMEngineFactory(StateMachineRegistry registry, FSMAnnotationScanner scanner) {
+    this.registry = registry;
+    this.scanner = scanner;
+  }
 
-        // Create router
-        TransitionRouter router = new TransitionRouter(definition);
+  public void afterSingletonsInstantiated() {
+    properties.executionOptions();
+    for (var definition : scanner.getScannedDefinitions().values())
+      registry.register(createEngine(definition, null));
+  }
 
-        // Register default evaluators
-        router.registerEvaluator(new AlwaysTrueEvaluator<>());
-        router.registerEvaluator(new RuleConditionEvaluator<>());
+  @SuppressWarnings({"unchecked", "rawtypes"})
+  public <S, C> StateMachineEngine<S, C> createEngine(
+      StateMachineDefinition<S> definition, PersistenceProvider<S, C> customPersistence) {
+    var matches =
+        contextBindings.stream()
+            .filter(b -> b.machineId().equals(definition.getMachineId()))
+            .toList();
+    if (matches.size() > 1)
+      throw new IllegalArgumentException(
+          "Duplicate context binding for " + definition.getMachineId());
+    ContextAdapter<C> adapter =
+        matches.isEmpty()
+            ? ContextValues.mapAdapter()
+            : (ContextAdapter<C>) matches.get(0).adapter();
+    Class<?> contextType = matches.isEmpty() ? Map.class : matches.get(0).contextType();
+    var builder =
+        StateMachineBuilder.<S, C>fromDefinition(definition)
+            .contextAdapter(adapter)
+            .clock(clock)
+            .executionOptions(properties.executionOptions());
+    for (var evaluator : conditionEvaluators)
+      if (supports(evaluator.supportedMachineIds(), definition.getMachineId())) {
+        checkContext(evaluator, ConditionEvaluator.class, contextType);
+        builder.conditionEvaluator((ConditionEvaluator<C>) evaluator);
+      }
+    for (var handler : actionHandlers)
+      if (supports(handler.supportedMachineIds(), definition.getMachineId())) {
+        checkContext(handler, ActionHandler.class, contextType);
+        builder.actionHandler((ActionHandler<C>) handler);
+      }
+    var selected =
+        storageBindings.stream()
+            .filter(b -> b.machineId().equals(definition.getMachineId()))
+            .toList();
+    if (selected.size() > 1)
+      throw new IllegalArgumentException(
+          "Duplicate storage binding for " + definition.getMachineId());
+    if (!selected.isEmpty() && !selected.get(0).contextType().isAssignableFrom(contextType))
+      throw new IllegalArgumentException(
+          "Storage binding context type mismatch for " + definition.getMachineId());
+    PersistenceProvider<S, C> storage =
+        customPersistence != null
+            ? customPersistence
+            : !selected.isEmpty()
+                ? (PersistenceProvider<S, C>) selected.get(0).provider()
+                : persistenceProvider != null
+                    ? (PersistenceProvider<S, C>) persistenceProvider
+                    : new InMemoryPersistence<>(adapter, properties.getMaxInstances());
+    Class<?> storedContext =
+        ResolvableType.forInstance(storage)
+            .as(PersistenceProvider.class)
+            .getGeneric(1)
+            .resolve(Object.class);
+    if (storedContext != Object.class && !storedContext.isAssignableFrom(contextType))
+      throw new IllegalArgumentException(
+          "Storage context type mismatch for " + definition.getMachineId());
+    return builder.persistence(storage).build();
+  }
 
-        // Register custom evaluators
-        if (conditionEvaluators != null) {
-            for (ConditionEvaluator<?> evaluator : conditionEvaluators) {
-                router.registerEvaluator((ConditionEvaluator) evaluator);
-            }
-        }
+  private static boolean supports(Set<String> ids, String machineId) {
+    return ids == null || ids.isEmpty() || ids.contains(machineId);
+  }
 
-        // Create action executor
-        ActionExecutor actionExecutor = new ActionExecutor();
-
-        // Register action handlers
-        if (actionHandlers != null) {
-            for (ActionHandler<?> handler : actionHandlers) {
-                actionExecutor.registerHandler((ActionHandler) handler);
-            }
-        }
-
-        // Use provided persistence or default to in-memory
-        PersistenceProvider persistence = persistenceProvider;
-        if (persistence == null) {
-            persistence = new InMemoryPersistence();
-        }
-
-        // Create engine
-        StateMachineEngine engine = new StateMachineEngine(definition, router, actionExecutor, persistence);
-
-        // Register engine
-        registry.registerEngine(machineId, engine);
-    }
-
-    /**
-     * Create a new engine for a specific machine (for dynamic registration)
-     */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    public <S, C> StateMachineEngine<S, C> createEngine(StateMachineDefinition<S> definition,
-                                                         PersistenceProvider<S, C> customPersistence) {
-        // Create router
-        TransitionRouter<S, C> router = new TransitionRouter<>(definition);
-
-        // Register default evaluators
-        router.registerEvaluator(new AlwaysTrueEvaluator<>());
-        router.registerEvaluator(new RuleConditionEvaluator<>());
-
-        // Register custom evaluators
-        if (conditionEvaluators != null) {
-            for (ConditionEvaluator<?> evaluator : conditionEvaluators) {
-                router.registerEvaluator((ConditionEvaluator<C>) evaluator);
-            }
-        }
-
-        // Create action executor
-        ActionExecutor<C> actionExecutor = new ActionExecutor<>();
-
-        // Register action handlers
-        if (actionHandlers != null) {
-            for (ActionHandler<?> handler : actionHandlers) {
-                actionExecutor.registerHandler((ActionHandler<C>) handler);
-            }
-        }
-
-        // Use provided persistence or default to in-memory
-        PersistenceProvider<S, C> persistence = customPersistence;
-        if (persistence == null) {
-            persistence = (PersistenceProvider<S, C>) (persistenceProvider != null
-                    ? persistenceProvider
-                    : new InMemoryPersistence<S, C>());
-        }
-
-        return new StateMachineEngine<>(definition, router, actionExecutor, persistence);
-    }
+  private static void checkContext(Object component, Class<?> contract, Class<?> contextType) {
+    Class<?> expected =
+        ResolvableType.forInstance(component).as(contract).getGeneric(0).resolve(Object.class);
+    if (expected != Object.class && !expected.isAssignableFrom(contextType))
+      throw new IllegalArgumentException(
+          "Context type mismatch for "
+              + component.getClass().getName()
+              + "; scope this component to its machines");
+  }
 }

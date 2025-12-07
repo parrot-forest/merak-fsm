@@ -1,0 +1,44 @@
+name: Build and quality
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['17', '21']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+      - run: ./mvnw -B -ntp -s .mvn/public-settings.xml -Pquality verify
+      - run: python3 -m unittest discover -s scripts -p 'test_*.py'
+        if: matrix.java == '17'
+      - run: ./mvnw -B -ntp -s .mvn/public-settings.xml -Psbom -DskipTests verify
+        if: matrix.java == '17'
+      - run: python3 scripts/check-dependencies.py
+        if: matrix.java == '17'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verification-java-${{ matrix.java }}
+          path: |
+            **/target/surefire-reports/
+            **/target/site/jacoco/
+            target/bom.json
+            target/dependency-audit.json
+  dependencies:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high

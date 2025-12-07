@@ -1,0 +1,97 @@
+{
+  "author": "zshuo336@gmail.com",
+  "note": "Official sources read during review; external source text is not vendored. Branch documentation may change.",
+  "sources": [
+    {
+      "id": "cola",
+      "requested_url": "https://raw.githubusercontent.com/alibaba/COLA/master/cola-components/cola-component-statemachine/README.md",
+      "access_date": "2026-12-07",
+      "bytes": 182,
+      "retrieved_text_sha256": "0a8b715e38f95631c439de5876ce4ab05bda055ed73ee49f95f9ab2854c7274d"
+    },
+    {
+      "id": "cola_guide",
+      "requested_url": "https://raw.githubusercontent.com/alibaba/COLA/master/cola-components/cola-component-statemachine/src/main/java/com/alibaba/cola/statemachine/StateMachine.java",
+      "access_date": "2026-12-07",
+      "bytes": 1122,
+      "retrieved_text_sha256": "4a2ecab3f99376026329986d52588b0c67504766aeca9efc28c9189bbd250544"
+    },
+    {
+      "id": "cola_builder",
+      "requested_url": "https://raw.githubusercontent.com/alibaba/COLA/master/cola-components/cola-component-statemachine/src/main/java/com/alibaba/cola/statemachine/builder/StateMachineBuilder.java",
+      "access_date": "2026-12-07",
+      "bytes": 1154,
+      "retrieved_text_sha256": "147646e34e47d3476bf30bb07a80c87eef3d261485c6c0fc2041d37ae2c7d942"
+    },
+    {
+      "id": "spring",
+      "requested_url": "https://raw.githubusercontent.com/spring-projects/spring-statemachine/main/README.adoc",
+      "access_date": "2026-12-07",
+      "bytes": 3440,
+      "retrieved_text_sha256": "8e9e04d532c6f82bf28f2600f71c6b25341283dd63763249d9a4f92b4162cbbe"
+    },
+    {
+      "id": "spring_reference",
+      "requested_url": "https://docs.spring.io/spring-statemachine/docs/current/reference/",
+      "access_date": "2026-12-07",
+      "bytes": 492329,
+      "retrieved_text_sha256": "437f5a7e5f88aa2247ad3517aa4df562084ca9c959f2d29ae32ecec472fa3487"
+    },
+    {
+      "id": "squirrel",
+      "requested_url": "https://raw.githubusercontent.com/hekailiang/squirrel/master/README.md",
+      "access_date": "2026-12-07",
+      "bytes": 50684,
+      "retrieved_text_sha256": "f856e1ea585f0ce860b7fbc7c0e882538ac9a1702d78ba2a6500e32a952a79fb"
+    },
+    {
+      "id": "stateless4j",
+      "requested_url": "https://raw.githubusercontent.com/stateless4j/stateless4j/master/README.md",
+      "access_date": "2026-12-07",
+      "bytes": 4213,
+      "retrieved_text_sha256": "f58686b5ce3cab3870b8a933a083b245a39adee63f1d0d646c233d401bc14d2c"
+    },
+    {
+      "id": "xstate",
+      "requested_url": "https://raw.githubusercontent.com/statelyai/xstate/main/README.md",
+      "access_date": "2026-12-07",
+      "bytes": 18169,
+      "retrieved_text_sha256": "1419a7c9b667dc08b9207681fd304436045403f49c112a6406f4650515f3598c"
+    },
+    {
+      "id": "xstate_persistence",
+      "requested_url": "https://stately.ai/docs/persistence",
+      "access_date": "2026-12-07",
+      "bytes": 317032,
+      "retrieved_text_sha256": "b3314dc774ca58ac179d32f3e50aea25d9a60d80dfa46110645c6cc1691c2e6d"
+    },
+    {
+      "id": "xstate_parallel",
+      "requested_url": "https://stately.ai/docs/parallel-states",
+      "access_date": "2026-12-07",
+      "bytes": 297189,
+      "retrieved_text_sha256": "7236658cd0996a3631a1f5da807e9ff79ebfa2aa01a407816eb822968ec4e685"
+    },
+    {
+      "id": "temporal",
+      "requested_url": "https://raw.githubusercontent.com/temporalio/sdk-java/master/README.md",
+      "access_date": "2026-12-07",
+      "bytes": 6883,
+      "retrieved_text_sha256": "1c826c43a6168077387c56e44dd5e5389384b670b65ccfec8bd87191d9789520"
+    },
+    {
+      "id": "temporal_workflow",
+      "requested_url": "https://docs.temporal.io/workflow-execution",
+      "access_date": "2026-12-07",
+      "bytes": 72703,
+      "retrieved_text_sha256": "80ad1e7b8f529bb5fe23cc50ec473d9c611c284cf291bf809d40f9745fe66097"
+    },
+    {
+      "id": "temporal_activities",
+      "requested_url": "https://docs.temporal.io/activities",
+      "access_date": "2026-12-07",
+      "bytes": 55003,
+      "retrieved_text_sha256": "432ae9d83590b18197a8de94631dae1573d7fd6b3254d9cff1123214b29f6618"
+    }
+  ]
+}

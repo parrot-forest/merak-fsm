@@ -5,4 +5,11 @@ package merak.fsm.examples.spring;
  *
  * @author zshuo336@gmail.com
  */
-public enum TutorialState { READY, WAITING, PROCESSING, DONE, EXPIRED, CANCELLED }
+public enum TutorialState {
+  READY,
+  WAITING,
+  PROCESSING,
+  DONE,
+  EXPIRED,
+  CANCELLED
+}

@@ -1,152 +1,121 @@
 package merak.fsm.action;
 
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import merak.fsm.core.ContextValues;
 import merak.fsm.definition.ActionDefinition;
-import merak.fsm.spi.ActionHandler;
-import merak.fsm.spi.ActionType;
-import lombok.extern.slf4j.Slf4j;
-
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import merak.fsm.spi.*;
 
 /**
+ * Sequential action dispatch with explicit identities and lossless partial-failure results.
+ *
  * @author zshuo336@gmail.com
- *
- * Action Executor - Executes actions using registered handlers
- *
- * @param <C> Context type
  */
-@Slf4j
 public class ActionExecutor<C> {
+  private final Map<ActionType, Map<String, ActionHandler<C>>> handlers = new ConcurrentHashMap<>();
+  private final ContextAdapter<C> adapter;
+  private boolean frozen;
 
-    private final Map<ActionType, ActionHandler<C>> handlerMap = new HashMap<>();
+  public synchronized void freeze() {
+    frozen = true;
+  }
 
-    /**
-     * Register an action handler
-     *
-     * @param handler handler to register
-     */
-    public void registerHandler(ActionHandler<C> handler) {
-        handlerMap.put(handler.supportedType(), handler);
-        log.info("Registered ActionHandler: type={}, handler={}", handler.supportedType(), handler.getClass().getName());
+  public ActionExecutor() {
+    this(ContextValues.mapAdapter());
+  }
+
+  public ActionExecutor(ContextAdapter<C> adapter) {
+    this.adapter = Objects.requireNonNull(adapter);
+  }
+
+  public synchronized void registerHandler(ActionHandler<C> handler) {
+    if (frozen) throw new IllegalStateException("Action bindings are frozen");
+    Objects.requireNonNull(handler, "handler");
+    Objects.requireNonNull(handler.supportedType(), "supportedType");
+    String id = handler.getHandlerId();
+    if (id == null || id.isBlank()) id = handler.getClass().getName();
+    var bindings =
+        handlers.computeIfAbsent(handler.supportedType(), type -> new ConcurrentHashMap<>());
+    if (bindings.putIfAbsent(id, handler) != null)
+      throw new IllegalArgumentException("Duplicate action handler ID: " + id);
+  }
+
+  private ActionHandler<C> resolve(ActionDefinition action) {
+    var bindings = handlers.getOrDefault(action.getType(), Map.of());
+    String ref = action.getHandlerRef();
+    if (ref != null) {
+      var direct = bindings.get(ref);
+      if (direct != null) return direct;
+      String name = ref.startsWith("@") ? ref.substring(1) : ref;
+      int separator = name.indexOf('.');
+      if (separator >= 0) name = name.substring(0, separator);
+      direct = bindings.get(name);
+      if (direct != null) return direct;
     }
+    if (bindings.size() == 1) return bindings.values().iterator().next();
+    throw new IllegalArgumentException(
+        "Missing or ambiguous handler: " + action.getType() + "/" + ref);
+  }
 
-    /**
-     * Execute a list of actions
-     *
-     * @param actions actions to execute
-     * @param context current context
-     * @return combined result
-     */
-    public ActionResult execute(List<ActionDefinition> actions, C context) {
-        if (actions == null || actions.isEmpty()) {
-            return ActionResult.success();
+  public boolean hasHandler(ActionType type) {
+    return type == ActionType.NOOP
+        || type != null && !handlers.getOrDefault(type, Map.of()).isEmpty();
+  }
+
+  public void validateActions(List<ActionDefinition> actions) {
+    for (var action : actions) if (action.getType() != ActionType.NOOP) resolve(action);
+  }
+
+  public ActionResult executeOne(ActionDefinition action, C context) {
+    try {
+      Objects.requireNonNull(action, "action");
+      if (action.getType() == ActionType.NOOP) return ActionResult.success();
+      ActionResult result =
+          resolve(action).execute(merak.fsm.definition.DefinitionSnapshots.action(action), context);
+      return result == null ? ActionResult.fail("Handler returned null") : result;
+    } catch (Exception ex) {
+      return ActionResult.fail("Action execution error: " + ex.getMessage(), ex);
+    }
+  }
+
+  public ActionResult execute(List<ActionDefinition> actions, C context) {
+    if (actions == null || actions.isEmpty()) return ActionResult.success();
+    var outputs = new ArrayList<String>();
+    var updates = new LinkedHashMap<String, Object>();
+    var completed = new ArrayList<String>();
+    for (var action : actions) {
+      var result = executeOne(action, context);
+      if (result.getOutputs() != null) outputs.addAll(result.getOutputs());
+      try {
+        if (result.getContextUpdates() != null && !result.getContextUpdates().isEmpty()) {
+          if (result.getContextUpdates().containsKey("outputFrames")
+              || result.getContextUpdates().containsKey("outputHistory"))
+            throw new IllegalArgumentException(
+                "Output metadata must be returned via ActionResult.outputs");
+          adapter.apply(context, result.getContextUpdates());
+          updates.putAll(result.getContextUpdates());
         }
-
-        List<String> allOutputs = new ArrayList<>();
-        Map<String, Object> allUpdates = new HashMap<>();
-
-        for (ActionDefinition action : actions) {
-            try {
-                ActionResult result = executeOne(action, context);
-                log.info("Action executeOne result: actionId={}, type={}, success={}",
-                    action.getActionId(), action.getType(), result.isSuccess());
-
-                if (!result.isSuccess()) {
-                    log.warn("Action failed: actionId={}, error={}", action.getActionId(), result.getErrorMessage());
-                    return result;
-                }
-
-                // Collect outputs
-                if (result.getOutputs() != null) {
-                    allOutputs.addAll(result.getOutputs());
-                }
-
-                // Collect and IMMEDIATELY apply context updates
-                // This ensures subsequent actions can access previous action's results
-                if (result.getContextUpdates() != null && !result.getContextUpdates().isEmpty()) {
-                    allUpdates.putAll(result.getContextUpdates());
-
-                    // Apply updates to context immediately for next action to use
-                    applyUpdatesToContext(context, result.getContextUpdates());
-                    log.debug("Applied context updates from action {}: {}",
-                            action.getActionId(), result.getContextUpdates().keySet());
-                }
-
-                // Check if should skip remaining
-                if (result.isSkipRemaining()) {
-                    log.info("Skipping remaining actions after: actionId={}", action.getActionId());
-                    break;
-                }
-
-            } catch (Exception e) {
-                log.error("Action execution error: actionId={}", action.getActionId(), e);
-                return ActionResult.fail("Action execution error: " + e.getMessage(), e);
-            }
-        }
-
+      } catch (RuntimeException ex) {
+        result = ActionResult.fail("Context update failed: " + ex.getMessage(), ex);
+      }
+      if (result.isSuccess()) completed.add(action.getActionId());
+      if (!result.isSuccess() || result.isSkipRemaining()) {
         return ActionResult.builder()
-                .success(true)
-                .outputs(allOutputs)
-                .contextUpdates(allUpdates)
-                .build();
+            .success(result.isSuccess())
+            .outputs(outputs)
+            .contextUpdates(updates)
+            .completedActionIds(completed)
+            .errorMessage(result.getErrorMessage())
+            .exception(result.getException())
+            .skipRemaining(result.isSkipRemaining())
+            .build();
+      }
     }
-
-    /**
-     * Execute a single action
-     *
-     * @param action  action to execute
-     * @param context current context
-     * @return result
-     */
-    public ActionResult executeOne(ActionDefinition action, C context) {
-        ActionHandler<C> handler = handlerMap.get(action.getType());
-
-        if (handler == null) {
-            log.error("No handler registered for action type: {}", action.getType());
-            return ActionResult.fail("No handler for action type: " + action.getType());
-        }
-
-        log.debug("Executing action: actionId={}, type={}, handlerRef={}",
-                action.getActionId(), action.getType(), action.getHandlerRef());
-
-        long startTime = System.currentTimeMillis();
-        ActionResult result = handler.execute(action, context);
-        long cost = System.currentTimeMillis() - startTime;
-
-        log.info("Action executed: actionId={}, type={}, success={}, cost={}ms",
-                action.getActionId(), action.getType(), result.isSuccess(), cost);
-
-        return result;
-    }
-
-    /**
-     * Check if a handler is registered for the given type
-     *
-     * @param type action type
-     * @return true if handler exists
-     */
-    public boolean hasHandler(ActionType type) {
-        return handlerMap.containsKey(type);
-    }
-
-    /**
-     * Apply context updates to the context object
-     * This enables chaining of actions where one action's output becomes another's input
-     *
-     * @param context the context to update
-     * @param updates the updates to apply
-     */
-    @SuppressWarnings("unchecked")
-    private void applyUpdatesToContext(C context, Map<String, Object> updates) {
-        if (context instanceof Map) {
-            ((Map<String, Object>) context).putAll(updates);
-        } else {
-            // For non-Map contexts, log a warning
-            // In practice, FSM contexts are typically Map<String, Object>
-            log.warn("Cannot apply context updates: context is not a Map type, context class: {}",
-                    context.getClass().getName());
-        }
-    }
+    return ActionResult.builder()
+        .success(true)
+        .outputs(outputs)
+        .contextUpdates(updates)
+        .completedActionIds(completed)
+        .build();
+  }
 }

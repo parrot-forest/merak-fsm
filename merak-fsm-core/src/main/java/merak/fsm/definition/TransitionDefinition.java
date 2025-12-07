@@ -1,18 +1,15 @@
 package merak.fsm.definition;
 
+import java.util.ArrayList;
+import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.util.ArrayList;
-import java.util.List;
-
 /**
  * @author zshuo336@gmail.com
- *
- * Transition Definition - Defines a state transition
- *
+ *     <p>Transition Definition - Defines a state transition
  * @param <S> State enum type
  */
 @Data
@@ -21,61 +18,37 @@ import java.util.List;
 @AllArgsConstructor
 public class TransitionDefinition<S> {
 
-    /**
-     * Unique transition ID
-     */
-    private String transitionId;
+  /** Unique transition ID */
+  private String transitionId;
 
-    /**
-     * Source state
-     */
-    private S source;
+  /** Source state */
+  private S source;
 
-    /**
-     * Target state
-     */
-    private S target;
+  /** Target state */
+  private S target;
 
-    /**
-     * Event that triggers this transition (optional)
-     * If null, transition is condition-based
-     */
-    private String event;
+  /** Event that triggers this transition (optional) If null, transition is condition-based */
+  private String event;
 
-    /**
-     * Condition for this transition
-     */
-    private ConditionDefinition condition;
+  /** Condition for this transition */
+  private ConditionDefinition condition;
 
-    /**
-     * Actions to execute during transition
-     */
-    @Builder.Default
-    private List<ActionDefinition> actions = new ArrayList<>();
+  /** Actions to execute during transition */
+  @Builder.Default private List<ActionDefinition> actions = new ArrayList<>();
 
-    /**
-     * Priority (higher = evaluated first)
-     * Used when multiple transitions are possible
-     */
-    @Builder.Default
-    private int priority = 0;
+  /** Priority (higher = evaluated first) Used when multiple transitions are possible */
+  @Builder.Default private int priority = 0;
 
-    /**
-     * Transition description
-     */
-    private String description;
+  /** Transition description */
+  private String description;
 
-    /**
-     * Check if this is an event-triggered transition
-     */
-    public boolean isEventTriggered() {
-        return event != null && !event.isEmpty();
-    }
+  /** Check if this is an event-triggered transition */
+  public boolean isEventTriggered() {
+    return event != null && !event.isEmpty();
+  }
 
-    /**
-     * Check if this is a condition-based transition
-     */
-    public boolean isConditionBased() {
-        return condition != null;
-    }
+  /** Check if this is a condition-based transition */
+  public boolean isConditionBased() {
+    return condition != null;
+  }
 }

@@ -1,0 +1,223 @@
+{
+  "author": "zshuo336@gmail.com",
+  "baseline_commit": "7b4a21840c32da3773a8f00aab95abc32a0383a8",
+  "purpose": "Passing means current undesired behavior or boundary was reproduced; not acceptance validation.",
+  "totals": {
+    "tests": 30,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "observations": [
+    {
+      "id": "R01",
+      "method": "transitionFailureReportedAsSuccessfulCompletion",
+      "line": 59,
+      "finding": "F01",
+      "observed": "转换动作 fail，结果仍 completed=true 且 actionResult.success=true"
+    },
+    {
+      "id": "R02",
+      "method": "entryFailureDoesNotStopCompletion",
+      "line": 72,
+      "finding": "F01",
+      "observed": "进入动作 fail，仍进入完成状态"
+    },
+    {
+      "id": "R03",
+      "method": "duringFailureStillRoutesWhenConditionMatches",
+      "line": 83,
+      "finding": "F01",
+      "observed": "During fail 后条件成立，仍完成转换"
+    },
+    {
+      "id": "R04",
+      "method": "missingActionHandlerStillReportsCompletion",
+      "line": 94,
+      "finding": "F01",
+      "observed": "缺少动作处理器，仍完成转换"
+    },
+    {
+      "id": "R05",
+      "method": "duplicateCreateOverwritesExistingInstance",
+      "line": 102,
+      "finding": "F05",
+      "observed": "相同实例 ID 再创建，覆盖状态、上下文与历史"
+    },
+    {
+      "id": "R06",
+      "method": "creatingDirectlyInFinalStateLeavesRunningStatus",
+      "line": 113,
+      "finding": "F06",
+      "observed": "直接创建到 FINAL，status 仍为 RUNNING"
+    },
+    {
+      "id": "R07",
+      "method": "jumpAcceptsUndefinedTargetAndDropsAuditReason",
+      "line": 121,
+      "finding": "F06",
+      "observed": "跳到未定义状态，reason 未入转换历史"
+    },
+    {
+      "id": "R08",
+      "method": "cancelRewritesAlreadyCompletedStatus",
+      "line": 131,
+      "finding": "F06",
+      "observed": "cancel 改写 COMPLETED 为 CANCELLED"
+    },
+    {
+      "id": "R09",
+      "method": "jumpOutOfFinalStateKeepsCompletedStatus",
+      "line": 140,
+      "finding": "F06",
+      "observed": "跳出 FINAL 后 status 仍为 COMPLETED"
+    },
+    {
+      "id": "R10",
+      "method": "parenthesizedLogicalRuleOverflowsStack",
+      "line": 150,
+      "finding": "F02",
+      "observed": "含逻辑运算的外层括号规则触发 StackOverflowError"
+    },
+    {
+      "id": "R11",
+      "method": "quotedLogicalOperatorIsParsedAsSyntax",
+      "line": 158,
+      "finding": "F02",
+      "observed": "引号内 || 被当作语法，匹配返回 false"
+    },
+    {
+      "id": "R12",
+      "method": "doubleConversionLosesLongComparisonPrecision",
+      "line": 165,
+      "finding": "F02",
+      "observed": "超出 double 精确整数范围的 Long 比较返回错误结果"
+    },
+    {
+      "id": "R13",
+      "method": "emptyRuleIsUnconditionallySatisfied",
+      "line": 172,
+      "finding": "F02",
+      "observed": "空规则无条件满足；作为边界观察而非新缺陷断言"
+    },
+    {
+      "id": "R14",
+      "method": "partialFailureDropsEarlierOutputsButKeepsContextMutation",
+      "line": 178,
+      "finding": "F08",
+      "observed": "后续动作 fail 导致先前输出丢失，但上下文已改"
+    },
+    {
+      "id": "R15",
+      "method": "exitOutputsAreDroppedAlthoughExitUpdatesAreApplied",
+      "line": 192,
+      "finding": "F08",
+      "observed": "exit 更新已应用，exit 输出未收集，公共更新摘要为空"
+    },
+    {
+      "id": "R16",
+      "method": "conditionMetadataAndExtractedDataAreNotPropagated",
+      "line": 207,
+      "finding": "F08",
+      "observed": "条件分支、提取数据没有进入公共结果/上下文"
+    },
+    {
+      "id": "R17",
+      "method": "pojoInputIsIgnored",
+      "line": 226,
+      "finding": "F10",
+      "observed": "POJO 上下文忽略输入 Map 更新"
+    },
+    {
+      "id": "R18",
+      "method": "definitionsCanBeMutatedAfterEngineConstruction",
+      "line": 236,
+      "finding": "架构/定义",
+      "observed": "修改公开定义中的转换列表立即改变执行行为"
+    },
+    {
+      "id": "R19",
+      "method": "sharedPersistenceAllowsOneEngineToOperateAnotherMachinesInstance",
+      "line": 244,
+      "finding": "F05",
+      "observed": "共享存储下，一个引擎可驱动另一机器的实例"
+    },
+    {
+      "id": "R20",
+      "method": "concurrentSameInstanceEventsRepeatSideEffects",
+      "line": 293,
+      "finding": "F04/F09",
+      "observed": "两个相同起始快照并发，动作执行两次且均报告完成"
+    },
+    {
+      "id": "R21",
+      "method": "outputFramesArePassedToPersistenceBeforeTheyAreConsumed",
+      "line": 312,
+      "finding": "F09",
+      "observed": "输出帧消费前已经传给持久化 save"
+    },
+    {
+      "id": "R22",
+      "method": "buildAcceptsUndefinedTransitionTarget",
+      "line": 326,
+      "finding": "F07",
+      "observed": "构建时接受未定义目标，运行时进入该目标"
+    },
+    {
+      "id": "R23",
+      "method": "malformedSpringDefinitionDoesNotFailApplicationStartup",
+      "line": 339,
+      "finding": "F07",
+      "observed": "错误 Spring 定义未使应用启动失败，但引擎不存在"
+    },
+    {
+      "id": "R24",
+      "method": "inheritedStateMethodsAreNotScanned",
+      "line": 356,
+      "finding": "F07",
+      "observed": "继承的状态方法未被扫描"
+    },
+    {
+      "id": "R25",
+      "method": "handlersOfTheSameTypeSilentlyOverwriteEachOther",
+      "line": 363,
+      "finding": "F11",
+      "observed": "相同类型处理器后注册覆盖前注册"
+    },
+    {
+      "id": "R26",
+      "method": "autoTransitionIgnoresItsConfiguredEvent",
+      "line": 372,
+      "finding": "F03",
+      "observed": "AUTO 在未发送其配置事件时直接执行"
+    },
+    {
+      "id": "R27",
+      "method": "autoCycleOverflowsStack",
+      "line": 380,
+      "finding": "F03",
+      "observed": "AUTO 自环触发 StackOverflowError"
+    },
+    {
+      "id": "R28",
+      "method": "actionFactoryIdsCollideWithinOneMillisecond",
+      "line": 388,
+      "finding": "F14",
+      "observed": "同毫秒内工厂动作 ID 发生碰撞"
+    },
+    {
+      "id": "R29",
+      "method": "actionOnlyUpdatesDoNotNotifyContextCallback",
+      "line": 398,
+      "finding": "F08",
+      "observed": "仅由动作产生的更新未触发 contextUpdateCallback"
+    },
+    {
+      "id": "R30",
+      "method": "immediateTimeoutDoesNotCheckDeadline",
+      "line": 410,
+      "finding": "F13",
+      "observed": "配置 30 天超时后立即调用 handleTimeout 也会完成"
+    }
+  ]
+}

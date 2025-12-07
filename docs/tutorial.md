@@ -2,23 +2,22 @@
 
 作者：zshuo336@gmail.com
 
-本教程使用通用步骤和处理模式，不包含行业服务、账号系统或远程基础设施。代码可直接在对应 examples 模块运行。
+所有示例使用通用步骤、本机动作和内存存储。没有账号、行业服务、数据库或远程模型依赖。
 
-## 1. 认识核心对象
+## 1. 核心对象
 
 | 对象 | 职责 |
 | --- | --- |
-| `StateMachineDefinition<S>` | 描述状态与转换，不保存某次执行的数据 |
-| `StateMachineEngine<S, C>` | 创建实例，接收事件或输入并执行转换 |
-| `StateMachineInstance<S, C>` | 保存当前状态、上下文、状态历史和运行状态 |
-| `StateMachineRegistry` | 按 machineId 管理定义和引擎 |
-| `ActionHandler<C>` | 执行动作并返回输出、上下文更新 |
-| `ConditionEvaluator<C>` | 判定转换规则 |
-| `PersistenceProvider<S, C>` | 保存和恢复实例 |
+| StateMachineDefinition | 定义草稿；在引擎构建前集中校验，内部使用隔离副本 |
+| StateMachineBuilder | 构造状态、转换、适配器、执行预算和引擎 |
+| TransitionRouter | 使用预索引、预排序的状态转换候选 |
+| StateMachineEngine | 串行执行实例操作、处理失败、聚合结果并提交版本快照 |
+| StateMachineInstance | 状态、上下文、版本、截止时间及有上限的历史 |
+| ActionHandler / ConditionEvaluator | 应用动作和条件扩展 |
+| ContextAdapter | 复制与更新自定义上下文 |
+| PersistenceProvider | 一致快照、原子创建、条件提交和执行协调 |
 
-状态枚举 `S` 代表流程位置；上下文 `C` 保存输入、计数器和动作结果。示例统一使用 `Map<String, Object>`，以便直接合并输入和动作更新。
-
-## 2. 纯 Java：按事件执行步骤
+## 2. 纯 Java 示例
 
 完整代码：[`CoreExample.java`](../examples/core/src/main/java/merak/fsm/examples/core/CoreExample.java)。
 
@@ -28,118 +27,152 @@ stateDiagram-v2
     READY --> RUNNING: start
     RUNNING --> DONE: finish 且 stepCount >= 2
     RUNNING --> CANCELLED: cancel
-    RUNNING --> EXPIRED: handleTimeout
-    DONE --> [*]
-    CANCELLED --> [*]
-    EXPIRED --> [*]
+    RUNNING --> EXPIRED: deadline 到期且收到有效超时调用
 ```
-
-构建器中的 `.state(...).initial()` 声明初始状态，`.finalState()` 声明结束状态。`.transition(from, to).event("start")` 只在指定事件到达时参与路由。
 
 ```java
 var engine = CoreExample.newEngine();
-engine.create("steps_001", new HashMap<>());
-engine.fire("steps_001", "start", Map.of());
-// 规则不满足：停留在 RUNNING
-engine.fire("steps_001", "finish", Map.of("stepCount", 1));
-// 规则满足：进入 DONE，实例状态为 COMPLETED
-var done = engine.fire("steps_001", "finish", Map.of("stepCount", 2));
+engine.create("steps_001", Map.of());
+engine.fire("steps_001", "start-event", "start", Map.of());
+engine.fire("steps_001", "first-attempt", "finish", Map.of("stepCount", 1)); // 不转换
+var done = engine.fire("steps_001", "second-attempt", "finish", Map.of("stepCount", 2));
+// done.isCompleted() == true
 ```
 
-`RecordingHandler` 处理进入 RUNNING 时的 `recordStart` 动作，返回输出和 `started=true` 更新。返回的输出可通过 `TransitionResult.getOutputs()` 读取。
+事件 ID 与事件名不同：事件名决定候选转换；事件 ID 标识一次业务输入，用于有界去重。不要为同一次重投生成新 ID。
 
-## 3. Spring：用注解描述流程
+## 3. Spring 注解示例
 
-完整代码位于 [`examples/spring`](../examples/spring)。`@SpringBootApplication` 扫描到 `@Component` 定义类后，库的自动配置会扫描状态与转换，并将引擎注册到 `StateMachineRegistry`。自动配置同时通过 Spring Boot 的 `AutoConfiguration.imports` 元数据声明。
+完整代码：[`examples/spring`](../examples/spring)。`@FSMDefinition` 已带 Component 元注解，定义中的方法作为声明载体，不会被直接调用为动作。
 
 ```java
 @FSMDefinition(machineId = "tutorial", stateEnum = TutorialState.class)
-@Component
 public class TutorialDefinition {
     @FSMState(value = "READY", type = StateType.INITIAL)
     void ready() {}
+
+    @FSMState("WAITING")
+    void waiting() {}
 
     @FSMTransition(from = "READY", to = "WAITING", event = "start")
     void start() {}
 }
 ```
 
-以上片段展示注解形式，完整定义还需声明 WAITING 和其他目标状态，见示例源码。定义类中的空方法是注解载体，引擎不会调用这些方法作为动作。
+Spring 扫描包含继承的方法，按稳定顺序处理。缺失初始状态、非法目标、重复机器、缺少处理器或未知配置将使启动失败，不再用日志代替错误传播。
 
-```mermaid
-stateDiagram-v2
-    [*] --> READY
-    READY --> WAITING: start
-    WAITING --> PROCESSING: evaluate 后 stepCount >= 2
-    PROCESSING --> DONE: AUTO
-    WAITING --> EXPIRED: handleTimeout
-    WAITING --> CANCELLED: cancel
-    DONE --> [*]
-    EXPIRED --> [*]
-    CANCELLED --> [*]
-```
+示例使用 `TutorialActions` 实现 FIXED 动作，`evaluate` 两次累计 stepCount，规则满足后进入 PROCESSING，再通过 AUTO 到达 DONE。
 
-`TutorialActions` 是一个 Spring Bean，实现 `ActionHandler<Map<String, Object>>`。它按 `handlerRef` 显式分派动作，所有行为都在本机内存中完成。引擎工厂自动收集处理器 Bean。
+## 4. 选择 fire、evaluate 与 AUTO
 
-```java
-StateMachineEngine<TutorialState, Map<String, Object>> engine =
-        registry.getEngine("tutorial");
-engine.create("tutorial_001", new HashMap<>());
-engine.fire("tutorial_001", "start", Map.of());
-engine.evaluate("tutorial_001", Map.of()); // @During 将 stepCount 增至 1，继续等待
-var done = engine.evaluate("tutorial_001", Map.of()); // 计数为 2，处理后 AUTO 进入 DONE
-```
-
-## 4. 选择 fire 或 evaluate
-
-- `fire(instanceId, event, input)`：先合并输入，再按事件和条件寻找转换。无匹配转换时执行 `@During`，本次不会再次按动作结果路由。
-- `evaluate(instanceId, input)`：先合并输入并执行 `@During`，再按无事件转换的条件路由。因此规则能够读取此次动作产生的上下文更新。
-- `AUTO`：进入状态、完成 `@OnEntry` 后立即转换，不需要下一次外部输入。定义 AUTO 路径时应避免循环。
-
-同一路由入口内，数值较大的转换优先检查。`fire` 只匹配指定事件的转换；`evaluate` 只检查无事件转换。示例将取消转换设为优先级 100，将无事件规则设为 10，用来展示优先级配置；二者通过不同入口触发。
-
-## 5. 动作生命周期
-
-| 注解/定义 | 执行时机 |
+| 入口 | 行为 |
 | --- | --- |
-| `@OnEntry` / `onEntry` | 创建实例或进入对应状态 |
-| `@During` / `during` | `evaluate` 时，或 `fire` 没有匹配转换时 |
-| `@OnExit` / `onExit` | 离开对应状态 |
-| `@OnTransition` / `action` | 转换期间，在退出动作之后、目标进入动作之前 |
+| fire | 合并输入，按指定事件检查条件；有匹配时直接转换，无匹配时执行 During |
+| evaluate | 合并输入，执行 During，成功后再检查无事件条件 |
+| AUTO | 进入状态动作成功后立即迭代推进；不能同时声明事件，也不允许 AUTO 环 |
 
-进入动作、状态中动作和转换动作的 `contextUpdates` 会合并到 Map；退出动作当前执行后不会合并其返回更新。输出会累积到上下文的 `outputFrames` 与 `outputHistory`，`fire`、`evaluate` 和 `handleTimeout` 会取出并清空本次帧，放入返回结果。`create`、`jumpTo` 返回实例，可从上下文读取动作结果。
+候选按优先级从大到小排列，相同优先级按转换标识稳定排序。可以给转换显式 `id`，便于长期追踪。普通自转换执行退出和进入动作；当前不提供内部/局部/层次转换语义。
 
-`FIXED` 等类型不会自动执行任意 Java 方法。必须注册对应 `ActionHandler`；`@Action(ref = "process")` 中的字符串由处理器自行解释。
-
-## 6. 超时、暂停与恢复
+## 5. 动作与失败
 
 ```java
-engine.createFrom("steps_expired", CoreExample.Step.RUNNING, new HashMap<>());
-// 调用方先根据自己的时钟/调度策略确定已超时，再触发路由：
-var expired = engine.handleTimeout("steps_expired");
-
-engine.create("steps_resume", new HashMap<>());
-engine.pause("steps_resume");
-var resumed = engine.restore("steps_resume"); // PAUSED 实例恢复为 RUNNING
-var snapshot = engine.getInstance("steps_resume"); // 读取，不触发恢复
+public ActionResult execute(ActionDefinition action, Map<String, Object> context) {
+    return ActionResult.builder()
+            .success(true)
+            .outputs(List.of("Step processed"))
+            .contextUpdates(Map.of("processed", true))
+            .build();
+}
 ```
 
-状态中的 `timeout` / `timeoutMs` 描述配置；库不会自动启动定时线程，`handleTimeout` 本身不会等待或验证到期时间。示例测试直接调用此入口验证路由，不需要实际等待 30 秒。
+动作列表依次执行，前一个动作的更新可供后一个读取。任一动作失败就停止该列表和后续引擎阶段。已经应用的上下文和产生的输出会被保留；这不是事务回滚。
 
-`restore` 默认使用内存持久化，不代表进程重启后仍能恢复。需要跨进程恢复时，实现 `PersistenceProvider` 并传给构建器，或在 Spring 中注册为 Bean。
+| 阶段 | 执行时机 | 失败后 |
+| --- | --- | --- |
+| entry | 创建或进入状态 | 当前状态 FAILED，不报告成功完成 |
+| during | evaluate 或 fire 无匹配 | 不继续路由，实例 FAILED |
+| exit | 转换或跳转离开状态 | 停在源状态并 FAILED |
+| transition | exit 成功后、改变目标状态前 | 停在源状态并 FAILED |
 
-## 7. 条件与扩展
+所有阶段的输出都纳入聚合结果；条件分支、提取数据、微步路径和失败阶段也会返回。条件提取数据与动作更新通过上下文适配器合并。
 
-内置规则支持字段比较、数值比较以及 `&&`、`||` 组合，例如 `stepCount >= 2`、`mode == 'FAST'`。这是轻量规则解释器，不是完整的 Java、SpEL 或脚本引擎。复杂条件建议实现 `ConditionEvaluator`。
+```java
+var result = engine.fire("steps_001", "event-2", "finish", Map.of("stepCount", 2));
+if (result.getErrorMessage() != null) {
+    // 检查 failedPhase、actionResult、已完成动作和持久化的失败状态。
+}
+```
 
-扩展模型调用时可实现 `LLMGateway`、`PromptResolver`、`ResponseParser`，再通过自定义 `ActionHandler` 或 `ConditionEvaluator` 接入。仅添加 LLM 类型不会自动连接远程服务。
+不要把失败恢复简化为再次运行整个流程；外部动作可能已经发生。`reopen` 需要明确目标与理由，由应用决定可重复/补偿策略。
 
-## 8. 验证教程
+## 6. 输出、查询与观察
 
-在根目录运行：
+- 普通操作从 `TransitionResult.getOutputs()` 读取本次输出。
+- 创建/跳转从返回实例 `getOutputs()` 读取本次输出。
+- 后续查询的 `getOutputs()` 为空；这些临时输出不会进入持久快照。
+- 有上限的持久输出历史从 `getOutputHistory()` 读取；业务 Map 不使用 outputFrames/outputHistory 保留键。
+- `getInstance` 返回已提交快照副本；修改它不会修改引擎状态。
+- `getDefinition` 返回隔离定义，修改其 DTO 不影响已经编译的运行模型。
+
+```java
+var engine = StateMachineBuilder.<Step, Map<String, Object>>create("steps", Step.class)
+        // 状态和转换配置……
+        .executionListener(event -> metrics.record(event.durationNanos(), event.status()))
+        .build();
+```
+
+上例中的 metrics 由应用提供。不可变执行观察事件不包含业务上下文；观察者失败不会改变已经提交的执行结论。上下文更新回调接收副本，不能修改引擎工作数据。
+
+## 7. 规则语言
+
+支持字段路径、字符串/数字/布尔/null 字面量、`== != < <= > >=`、`&& ||` 和括号，例如：
+
+```text
+stepCount != null && stepCount >= 2
+(mode == 'FAST' || mode == 'SAFE') && retries < 3
+response.code == 'A||B'
+```
+
+数字比较使用 BigDecimal，不通过 double 丢失长整数精度。数字字面量不要加引号；非数值不能用关系比较退化为字典序。null/空规则非法，无条件使用 ALWAYS。
+
+最大长度 4096 字符、512 个 token、32 层括号；规则缓存有上限。该语言不支持脚本、任意方法调用、私有字段反射或 SpEL。复杂应用条件实现自己的 ConditionEvaluator。
+
+## 8. 上下文与扩展作用域
+
+默认适配器复制标准数据结构与不可变值。自定义对象需要 ContextAdapter，必须确保返回独立副本并定义更新规则。处理器不要持有引擎上下文内部引用供异步线程继续写入。
+
+单一类型的唯一处理器可作为默认实现；多个同类型处理器通过 handlerId / ref 解析。重复身份或无法唯一解析的引用在构建时失败。Spring 中用 `supportedMachineIds()` 将处理器/求值器限制到自己的机器，POJO 用 `FSMContextBinding` 声明类型和适配器。
+
+内置 NOOP 可直接使用；LLM、AGENT、FLOW、COMPOSITE 没有隐含远程实现。实现模型调用时应设置超时、取消、结构化输出校验和稳定业务幂等键。
+
+## 9. 超时、暂停与恢复
+
+构建器可注入 Clock：
+
+```java
+var engine = CoreExample.newEngine(clock);
+var instance = engine.createFrom("steps_timeout", CoreExample.Step.RUNNING, Map.of());
+// 外部调度器到期后投递，附带它捕获的快照版本和状态。
+var result = engine.handleTimeout("steps_timeout", instance.getVersion(), instance.getCurrentState());
+```
+
+截止时间之前调用不会转换；版本或状态已变化的旧信号不会转换。没有内置后台调度线程。暂停期间墙钟继续前进，restore 不自动延长截止时间；应用需在快照变化后重新核对调度。
+
+`restore` 会将 PAUSED 改为 RUNNING；仅查询使用 getInstance。直接创建到 FINAL 会正确标记 COMPLETED。终态不会被 cancel 覆盖，普通 jumpTo 不得重开终态；管理恢复使用 `reopen(id,state,reason)`。
+
+## 10. 存储和故障
+
+详见 [持久化与故障契约](PERSISTENCE.md)。默认仅在同一个进程、共享同一存储对象的线程间保证串行。跨进程适配器必须提供覆盖整个动作执行的独占协调与 fencing，再配合后端原子 CAS。
+
+存储提交失败将抛异常，而不会报告成功；外部副作用仍可能已经执行。可靠消息交付、Outbox、长时间工作流和持久定时服务属于应用/平台职责。
+
+## 11. 运行与质量检查
 
 ```bash
-mvn -s .mvn/public-settings.xml verify
+./mvnw -s .mvn/public-settings.xml -Pquality verify
+./mvnw -s .mvn/public-settings.xml install
+./mvnw -s .mvn/public-settings.xml -pl examples/core exec:java
+./mvnw -s .mvn/public-settings.xml -pl examples/spring exec:java
 ```
 
-教程测试覆盖规则不满足时停留、动作更新、暂停恢复、超时和取消分支，以及 Spring 实际自动配置、注解扫描和 AUTO 完成路径。
+回归覆盖失败停止、语法边界、精确数值、实例并发、版本冲突、存储异常、去重、时间、快照隔离与 Spring 配置。完整优化映射见 [执行记录](REMEDIATION.md)。

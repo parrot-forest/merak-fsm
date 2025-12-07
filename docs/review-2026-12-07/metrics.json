@@ -1,0 +1,225 @@
+{
+  "audit_date": "2026-12-07",
+  "author": "zshuo336@gmail.com",
+  "baseline_commit": "7b4a21840c32da3773a8f00aab95abc32a0383a8",
+  "environment": {
+    "java": "17.0.8.1",
+    "maven": "3.8.1",
+    "jacoco": "0.8.13"
+  },
+  "scope": "Original module reports; no cross-module aggregation; excludes review reproductions.",
+  "modules": {
+    "merak-fsm-core": {
+      "coverage": {
+        "INSTRUCTION": {
+          "covered": 3116,
+          "missed": 431
+        },
+        "BRANCH": {
+          "covered": 253,
+          "missed": 72
+        },
+        "LINE": {
+          "covered": 807,
+          "missed": 103
+        },
+        "COMPLEXITY": {
+          "covered": 261,
+          "missed": 75
+        },
+        "METHOD": {
+          "covered": 154,
+          "missed": 16
+        },
+        "CLASS": {
+          "covered": 23,
+          "missed": 5
+        }
+      },
+      "tests": {
+        "tests": 432,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "classes": {
+        "merak/fsm/action/ActionExecutor": {
+          "BRANCH": [
+            19,
+            1
+          ],
+          "LINE": [
+            52,
+            2
+          ]
+        },
+        "merak/fsm/core/StateMachineEngine": {
+          "BRANCH": [
+            85,
+            27
+          ],
+          "LINE": [
+            240,
+            22
+          ]
+        },
+        "merak/fsm/core/StateMachineRegistry": {
+          "BRANCH": [
+            12,
+            0
+          ],
+          "LINE": [
+            36,
+            0
+          ]
+        },
+        "merak/fsm/core/StateMachineBuilder": {
+          "BRANCH": [
+            8,
+            0
+          ],
+          "LINE": [
+            45,
+            0
+          ]
+        },
+        "merak/fsm/condition/RuleConditionEvaluator": {
+          "BRANCH": [
+            50,
+            37
+          ],
+          "LINE": [
+            75,
+            37
+          ]
+        }
+      }
+    },
+    "merak-fsm-spring": {
+      "coverage": {
+        "INSTRUCTION": {
+          "covered": 680,
+          "missed": 53
+        },
+        "BRANCH": {
+          "covered": 57,
+          "missed": 17
+        },
+        "LINE": {
+          "covered": 158,
+          "missed": 12
+        },
+        "COMPLEXITY": {
+          "covered": 42,
+          "missed": 14
+        },
+        "METHOD": {
+          "covered": 19,
+          "missed": 0
+        },
+        "CLASS": {
+          "covered": 3,
+          "missed": 0
+        }
+      },
+      "tests": {
+        "tests": 48,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "classes": {
+        "merak/fsm/spring/registry/FSMAnnotationScanner": {
+          "BRANCH": [
+            44,
+            6
+          ],
+          "LINE": [
+            111,
+            3
+          ]
+        },
+        "merak/fsm/spring/registry/FSMEngineFactory": {
+          "BRANCH": [
+            13,
+            11
+          ],
+          "LINE": [
+            40,
+            9
+          ]
+        }
+      }
+    },
+    "examples/core": {
+      "coverage": {
+        "INSTRUCTION": {
+          "covered": 113,
+          "missed": 77
+        },
+        "BRANCH": {
+          "covered": 1,
+          "missed": 5
+        },
+        "LINE": {
+          "covered": 21,
+          "missed": 15
+        },
+        "COMPLEXITY": {
+          "covered": 5,
+          "missed": 4
+        },
+        "METHOD": {
+          "covered": 5,
+          "missed": 1
+        },
+        "CLASS": {
+          "covered": 3,
+          "missed": 0
+        }
+      },
+      "tests": {
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "classes": {}
+    },
+    "examples/spring": {
+      "coverage": {
+        "INSTRUCTION": {
+          "covered": 96,
+          "missed": 85
+        },
+        "BRANCH": {
+          "covered": 6,
+          "missed": 3
+        },
+        "LINE": {
+          "covered": 13,
+          "missed": 25
+        },
+        "COMPLEXITY": {
+          "covered": 11,
+          "missed": 13
+        },
+        "METHOD": {
+          "covered": 6,
+          "missed": 11
+        },
+        "CLASS": {
+          "covered": 4,
+          "missed": 0
+        }
+      },
+      "tests": {
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "classes": {}
+    }
+  }
+}

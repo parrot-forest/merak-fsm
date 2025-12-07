@@ -2,23 +2,16 @@ package merak.fsm.definition;
 
 /**
  * @author zshuo336@gmail.com
- *
- * State Type Enum
+ *     <p>State Type Enum
  */
 public enum StateType {
 
-    /**
-     * Initial state - the starting point
-     */
-    INITIAL,
+  /** Initial state - the starting point */
+  INITIAL,
 
-    /**
-     * Normal state - intermediate state
-     */
-    NORMAL,
+  /** Normal state - intermediate state */
+  NORMAL,
 
-    /**
-     * Final state - marks completion
-     */
-    FINAL
+  /** Final state - marks completion */
+  FINAL
 }

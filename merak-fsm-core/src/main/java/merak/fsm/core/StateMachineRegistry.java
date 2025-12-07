@@ -1,151 +1,95 @@
 package merak.fsm.core;
 
-import merak.fsm.definition.StateMachineDefinition;
-import lombok.extern.slf4j.Slf4j;
-
-import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.*;
+import merak.fsm.definition.*;
 
 /**
- * @author zshuo336@gmail.com
+ * Synchronized registry with defensive definitions and exact instance ownership lookup.
  *
- * State Machine Registry - Central registry for state machine definitions and engines
+ * @author zshuo336@gmail.com
  */
-@Slf4j
 public class StateMachineRegistry {
+  private final Map<String, StateMachineDefinition<?>> definitions = new LinkedHashMap<>();
+  private final Map<String, StateMachineEngine<?, ?>> engines = new LinkedHashMap<>();
 
-    private final Map<String, StateMachineDefinition<?>> definitions = new ConcurrentHashMap<>();
-    private final Map<String, StateMachineEngine<?, ?>> engines = new ConcurrentHashMap<>();
+  public synchronized void registerDefinition(StateMachineDefinition<?> definition) {
+    Objects.requireNonNull(definition);
+    if (definitions.containsKey(definition.getMachineId()))
+      throw new IllegalArgumentException(
+          "Duplicate machine definition: " + definition.getMachineId());
+    definitions.put(definition.getMachineId(), DefinitionSnapshots.copy(definition));
+  }
 
-    /**
-     * Register a state machine definition
-     *
-     * @param definition the definition to register
-     */
-    public void registerDefinition(StateMachineDefinition<?> definition) {
-        String machineId = definition.getMachineId();
-        if (definitions.containsKey(machineId)) {
-            log.warn("Overwriting existing definition: machineId={}", machineId);
-        }
-        definitions.put(machineId, definition);
-        log.info("Registered FSM definition: machineId={}", machineId);
-    }
+  public synchronized void registerEngine(String machineId, StateMachineEngine<?, ?> engine) {
+    Objects.requireNonNull(machineId);
+    Objects.requireNonNull(engine);
+    if (engines.containsKey(machineId))
+      throw new IllegalArgumentException("Duplicate machine engine: " + machineId);
+    engines.put(machineId, engine);
+  }
 
-    /**
-     * Register a state machine engine
-     *
-     * @param machineId unique machine ID
-     * @param engine    the engine instance
-     */
-    public void registerEngine(String machineId, StateMachineEngine<?, ?> engine) {
-        if (engines.containsKey(machineId)) {
-            log.warn("Overwriting existing engine: machineId={}", machineId);
-        }
-        engines.put(machineId, engine);
-        log.info("Registered FSM engine: machineId={}", machineId);
-    }
+  public synchronized void register(StateMachineEngine<?, ?> engine) {
+    var definition = engine.getDefinition();
+    var id = definition.getMachineId();
+    if (definitions.containsKey(id) || engines.containsKey(id))
+      throw new IllegalArgumentException("Duplicate machine: " + id);
+    definitions.put(id, definition);
+    engines.put(id, engine);
+  }
 
-    /**
-     * Get a state machine definition
-     *
-     * @param machineId machine ID
-     * @return definition or null
-     */
-    @SuppressWarnings("unchecked")
-    public <S> StateMachineDefinition<S> getDefinition(String machineId) {
-        return (StateMachineDefinition<S>) definitions.get(machineId);
-    }
+  @SuppressWarnings("unchecked")
+  public synchronized <S> StateMachineDefinition<S> getDefinition(String id) {
+    var definition = definitions.get(id);
+    return definition == null
+        ? null
+        : (StateMachineDefinition<S>) DefinitionSnapshots.copy(definition);
+  }
 
-    /**
-     * Get a state machine engine
-     *
-     * @param machineId machine ID
-     * @return engine or null
-     */
-    @SuppressWarnings("unchecked")
-    public <S, C> StateMachineEngine<S, C> getEngine(String machineId) {
-        return (StateMachineEngine<S, C>) engines.get(machineId);
-    }
+  @SuppressWarnings("unchecked")
+  public synchronized <S, C> StateMachineEngine<S, C> getEngine(String id) {
+    return (StateMachineEngine<S, C>) engines.get(id);
+  }
 
-    /**
-     * Check if a definition exists
-     *
-     * @param machineId machine ID
-     * @return true if exists
-     */
-    public boolean hasDefinition(String machineId) {
-        return definitions.containsKey(machineId);
-    }
+  public synchronized boolean hasDefinition(String id) {
+    return definitions.containsKey(id);
+  }
 
-    /**
-     * Check if an engine exists
-     *
-     * @param machineId machine ID
-     * @return true if exists
-     */
-    public boolean hasEngine(String machineId) {
-        return engines.containsKey(machineId);
-    }
+  public synchronized boolean hasEngine(String id) {
+    return engines.containsKey(id);
+  }
 
-    /**
-     * Get all registered machine IDs
-     *
-     * @return set of machine IDs
-     */
-    public Set<String> getMachineIds() {
-        return definitions.keySet();
-    }
+  public synchronized Set<String> getMachineIds() {
+    return Set.copyOf(definitions.keySet());
+  }
 
-    /**
-     * Check if a running instance exists for the given instance ID
-     *
-     * @param instanceId instance ID (must contain machine ID prefix)
-     * @return true if running instance exists
-     */
-    public boolean hasRunningInstance(String instanceId) {
-        // Extract machine ID from instance ID (e.g., "steps_123_1" -> look up in all engines)
-        for (StateMachineEngine<?, ?> engine : engines.values()) {
-            if (engine.hasRunningInstance(instanceId)) {
-                return true;
-            }
-        }
-        return false;
-    }
+  private synchronized List<StateMachineEngine<?, ?>> snapshot() {
+    return List.copyOf(engines.values());
+  }
 
-    /**
-     * Get engine by instance ID
-     *
-     * @param instanceId instance ID
-     * @return engine or null
-     */
-    @SuppressWarnings("unchecked")
-    public <S, C> StateMachineEngine<S, C> getEngineByInstanceId(String instanceId) {
-        for (Map.Entry<String, StateMachineEngine<?, ?>> entry : engines.entrySet()) {
-            if (instanceId.startsWith(entry.getKey())) {
-                return (StateMachineEngine<S, C>) entry.getValue();
-            }
-        }
-        return null;
-    }
+  public boolean hasRunningInstance(String id) {
+    return snapshot().stream().anyMatch(e -> e.hasRunningInstance(id));
+  }
 
-    /**
-     * Unregister a definition
-     *
-     * @param machineId machine ID to remove
-     */
-    public void unregisterDefinition(String machineId) {
-        definitions.remove(machineId);
-        engines.remove(machineId);
-        log.info("Unregistered FSM: machineId={}", machineId);
-    }
+  @SuppressWarnings("unchecked")
+  public <S, C> StateMachineEngine<S, C> getEngineByInstanceId(String id) {
+    if (id == null) return null;
+    StateMachineEngine<?, ?> result = null;
+    for (var engine : snapshot())
+      if (engine.getInstance(id) != null) {
+        if (result != null)
+          throw new IllegalStateException("Ambiguous instance ID; specify machineId: " + id);
+        result = engine;
+      }
+    return (StateMachineEngine<S, C>) result;
+  }
 
-    /**
-     * Clear all registrations
-     */
-    public void clear() {
-        definitions.clear();
-        engines.clear();
-        log.info("Cleared all FSM registrations");
-    }
+  public synchronized void unregisterDefinition(String id) {
+    definitions.remove(id);
+    engines.remove(id);
+  }
+
+  public synchronized void clear() {
+    definitions.clear();
+    engines.clear();
+  }
 }

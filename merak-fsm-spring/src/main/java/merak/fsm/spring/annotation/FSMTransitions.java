@@ -4,12 +4,11 @@ import java.lang.annotation.*;
 
 /**
  * @author zshuo336@gmail.com
- *
- * Container for repeatable FSMTransition annotations
+ *     <p>Container for repeatable FSMTransition annotations
  */
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
 public @interface FSMTransitions {
-    FSMTransition[] value();
+  FSMTransition[] value();
 }

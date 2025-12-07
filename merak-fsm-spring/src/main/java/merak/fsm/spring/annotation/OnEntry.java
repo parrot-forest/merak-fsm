@@ -4,16 +4,13 @@ import java.lang.annotation.*;
 
 /**
  * @author zshuo336@gmail.com
- *
- * Actions to execute when entering a state
+ *     <p>Actions to execute when entering a state
  */
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
 public @interface OnEntry {
 
-    /**
-     * Actions to execute
-     */
-    Action[] value();
+  /** Actions to execute */
+  Action[] value();
 }

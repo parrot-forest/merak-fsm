@@ -1,638 +1,600 @@
 package merak.fsm.core;
 
-import merak.fsm.action.ActionExecutor;
-import merak.fsm.action.ActionResult;
-import merak.fsm.definition.StateMachineDefinition;
-import merak.fsm.definition.StateDefinition;
-import merak.fsm.router.RouteResult;
-import merak.fsm.router.TransitionRouter;
-import merak.fsm.spi.InstanceStatus;
-import merak.fsm.spi.PersistenceProvider;
-import lombok.Getter;
-import lombok.extern.slf4j.Slf4j;
-
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
+import java.time.*;
+import java.util.*;
 import java.util.function.Consumer;
+import merak.fsm.action.*;
+import merak.fsm.definition.*;
+import merak.fsm.exception.FSMException;
+import merak.fsm.router.*;
+import merak.fsm.spi.*;
 
 /**
+ * Synchronous, instance-serialized execution with fail-stop actions and versioned snapshots.
+ * External side effects are not transactional; providers coordinating processes must supply an
+ * exclusive fenced operation protocol in addition to atomic snapshot writes.
+ *
  * @author zshuo336@gmail.com
- *
- * State Machine Engine - The core engine that executes state machines
- *
- * @param <S> State enum type
- * @param <C> Context type
  */
-@Slf4j
 public class StateMachineEngine<S, C> {
+  private static final ThreadLocal<Boolean> EXECUTING = ThreadLocal.withInitial(() -> false);
+  private final StateMachineDefinition<S> definition;
+  private final Map<S, StateDefinition<S>> states = new HashMap<>();
+  private final String definitionVersion;
+  private final TransitionRouter<S, C> router;
+  private final ActionExecutor<C> actions;
+  private final PersistenceProvider<S, C> persistence;
+  private final ContextAdapter<C> adapter;
+  private final Clock clock;
+  private final ExecutionOptions options;
+  private volatile Consumer<C> contextUpdateCallback;
+  private volatile ExecutionListener<S> executionListener;
 
-    @Getter
-    private final StateMachineDefinition<S> definition;
-    private final TransitionRouter<S, C> router;
-    private final ActionExecutor<C> actionExecutor;
-    private final PersistenceProvider<S, C> persistence;
+  public void setExecutionListener(ExecutionListener<S> listener) {
+    this.executionListener = listener;
+  }
 
-    /**
-     * Optional callback for context updates
-     */
-    private Consumer<C> contextUpdateCallback;
+  public StateMachineEngine(
+      StateMachineDefinition<S> definition,
+      TransitionRouter<S, C> router,
+      ActionExecutor<C> actions,
+      PersistenceProvider<S, C> persistence) {
+    this(
+        definition,
+        router,
+        actions,
+        persistence,
+        ContextValues.mapAdapter(),
+        Clock.systemUTC(),
+        ExecutionOptions.defaults());
+  }
 
-    public StateMachineEngine(StateMachineDefinition<S> definition,
-                              TransitionRouter<S, C> router,
-                              ActionExecutor<C> actionExecutor,
-                              PersistenceProvider<S, C> persistence) {
-        this.definition = definition;
-        this.router = router;
-        this.actionExecutor = actionExecutor;
-        this.persistence = persistence;
+  public StateMachineEngine(
+      StateMachineDefinition<S> definition,
+      TransitionRouter<S, C> router,
+      ActionExecutor<C> actions,
+      PersistenceProvider<S, C> persistence,
+      ContextAdapter<C> adapter,
+      Clock clock,
+      ExecutionOptions options) {
+    DefinitionValidator.validate(definition);
+    this.definition = DefinitionSnapshots.copy(definition);
+    this.definitionVersion = DefinitionSnapshots.fingerprint(this.definition);
+    this.router = Objects.requireNonNull(router);
+    this.actions = Objects.requireNonNull(actions);
+    this.persistence = Objects.requireNonNull(persistence);
+    this.adapter = Objects.requireNonNull(adapter);
+    this.clock = Objects.requireNonNull(clock);
+    this.options = Objects.requireNonNull(options);
+    if (!router.matchesDefinition(this.definition))
+      throw new IllegalArgumentException("Router definition does not match engine definition");
+    router.validateConditions(this.definition);
+    for (var state : this.definition.getStates()) {
+      states.put(state.getState(), state);
+      actions.validateActions(state.getEntryActions());
+      actions.validateActions(state.getExitActions());
+      actions.validateActions(state.getDuringActions());
     }
+    for (var transition : this.definition.getTransitions())
+      actions.validateActions(transition.getActions());
+    actions.freeze();
+    router.freeze();
+  }
 
-    /**
-     * Set callback for context updates
-     */
-    public void setContextUpdateCallback(Consumer<C> callback) {
-        this.contextUpdateCallback = callback;
-    }
+  public StateMachineDefinition<S> getDefinition() {
+    return DefinitionSnapshots.copy(definition);
+  }
 
-    /**
-     * Create a new instance starting from initial state
-     *
-     * @param instanceId unique instance ID
-     * @param context    initial context
-     * @return created instance
-     */
-    public StateMachineInstance<S, C> create(String instanceId, C context) {
-        return createFrom(instanceId, definition.getInitialState(), context);
-    }
+  public void setContextUpdateCallback(Consumer<C> callback) {
+    this.contextUpdateCallback = callback;
+  }
 
-    /**
-     * Create a new instance starting from a specific state (skip previous states)
-     *
-     * @param instanceId unique instance ID
-     * @param startState state to start from
-     * @param context    initial context
-     * @return created instance
-     */
-    public StateMachineInstance<S, C> createFrom(String instanceId, S startState, C context) {
-        log.info("Creating FSM instance: instanceId={}, machineId={}, startState={}",
-                instanceId, definition.getMachineId(), startState);
+  public StateMachineInstance<S, C> create(String id, C context) {
+    return createFrom(id, definition.getInitialState(), context);
+  }
 
-        // Validate start state
-        if (definition.getStateDefinition(startState) == null) {
-            throw new IllegalArgumentException("Invalid start state: " + startState);
-        }
+  public StateMachineInstance<S, C> createFrom(String id, S state, C context) {
+    requireId(id);
+    requireState(state);
+    validateContext(context);
+    return exclusive(
+        id,
+        () -> {
+          if (persistence.exists(id)) throw new FSMException("Instance already exists: " + id);
+          var instance =
+              StateMachineInstance.<S, C>builder()
+                  .instanceId(id)
+                  .machineId(definition.getMachineId())
+                  .definitionVersion(definitionVersion)
+                  .currentState(state)
+                  .context(adapter.copy(context))
+                  .createdAt(clock.instant())
+                  .build();
+          if (!Objects.equals(state, definition.getInitialState()))
+            instance.getSkippedStates().add(definition.getInitialState());
+          var execution = new Execution(state);
+          enter(instance);
+          if (phase(instance, execution, states.get(state).getEntryActions(), "entry")) {
+            completeIfFinal(instance);
+            auto(instance, execution);
+          }
+          retain(instance, execution);
+          if (!persistence.createIfAbsent(snapshot(instance)))
+            throw new FSMException("Concurrent instance creation: " + id);
+          return resultSnapshot(instance, execution);
+        });
+  }
 
-        // Calculate skipped states
-        List<S> skipped = calculateSkippedStates(startState);
-
-        StateMachineInstance<S, C> instance = StateMachineInstance.<S, C>builder()
-                .instanceId(instanceId)
-                .machineId(definition.getMachineId())
-                .currentState(startState)
-                .context(context)
-                .status(InstanceStatus.RUNNING)
-                .createdAt(Instant.now())
-                .skippedStates(skipped)
-                .transitionHistory(new ArrayList<>())
-                .build();
-
-        // Persist immediately
-        persistence.save(instance);
-
-        // Execute entry actions for initial state
-        executeEntryActions(instance);
-
-        // Persist again after entry actions
-        persistence.save(instance);
-
-        // Check and execute AUTO transition if exists
-        checkAndExecuteAutoTransition(instance);
-
-        log.info("FSM instance created: instanceId={}, state={}", instanceId, startState);
-        return instance;
-    }
-
-    /**
-     * Restore an existing instance
-     *
-     * @param instanceId instance ID to restore
-     * @return restored instance or null if not found
-     */
-    public StateMachineInstance<S, C> restore(String instanceId) {
-        StateMachineInstance<S, C> instance = persistence.load(instanceId);
-
-        if (instance == null) {
-            log.debug("Instance not found: instanceId={}", instanceId);
-            return null;
-        }
-
-        // If paused, resume
-        if (instance.getStatus() == InstanceStatus.PAUSED) {
+  public StateMachineInstance<S, C> restore(String id) {
+    requireId(id);
+    return exclusive(
+        id,
+        () -> {
+          var instance = load(id);
+          if (instance == null) return null;
+          if (instance.getStatus() == InstanceStatus.PAUSED) {
+            long revision = instance.getVersion();
             instance.setStatus(InstanceStatus.RUNNING);
-            instance.setResumedAt(Instant.now());
-            persistence.save(instance);
-            log.info("FSM instance resumed: instanceId={}, state={}", instanceId, instance.getCurrentState());
-        }
+            instance.setResumedAt(clock.instant());
+            commit(instance, revision);
+          }
+          return snapshot(instance);
+        });
+  }
 
-        return instance;
-    }
+  /** Read-only committed snapshot, including while an action is running. */
+  public StateMachineInstance<S, C> getInstance(String id) {
+    if (id == null) return null;
+    var instance = persistence.load(id);
+    if (instance == null || !definition.getMachineId().equals(instance.getMachineId())) return null;
+    return snapshot(instance);
+  }
 
-    /**
-     * Fire an event to trigger transition
-     *
-     * @param instanceId instance ID
-     * @param event      event name
-     * @param input      additional input data
-     * @return transition result
-     */
-    public TransitionResult<S> fire(String instanceId, String event, Map<String, Object> input) {
-        StateMachineInstance<S, C> instance = persistence.load(instanceId);
+  public boolean hasRunningInstance(String id) {
+    var instance = getInstance(id);
+    return instance != null && instance.isRunning();
+  }
 
-        if (instance == null) {
-            return TransitionResult.error(null, "Instance not found: " + instanceId);
-        }
+  public TransitionResult<S> fire(String id, String event, Map<String, Object> input) {
+    return fire(id, null, event, input);
+  }
 
-        if (!instance.isRunning()) {
-            return TransitionResult.error(instance.getCurrentState(),
-                    "Instance is not running: status=" + instance.getStatus());
-        }
+  /** eventId enables bounded, persisted deduplication; callers must reuse IDs on retries. */
+  public TransitionResult<S> fire(
+      String id, String eventId, String event, Map<String, Object> input) {
+    if (event == null || event.isBlank()) throw new IllegalArgumentException("Event is required");
+    return operate(id, eventId, input, false, event, false, null, null);
+  }
 
-        // Update context with input
-        updateContext(instance, input);
+  public TransitionResult<S> evaluate(String id, Map<String, Object> input) {
+    return evaluate(id, null, input);
+  }
 
-        // Save input timestamp
-        instance.setLastInputAt(Instant.now());
-        persistence.save(instance);
+  public TransitionResult<S> evaluate(String id, String eventId, Map<String, Object> input) {
+    return operate(id, eventId, input, true, null, false, null, null);
+  }
 
-        // Route
-        RouteResult<S> routeResult = router.route(instance.getCurrentState(), event, instance.getContext());
+  public TransitionResult<S> handleTimeout(String id) {
+    return handleTimeout(id, null, null);
+  }
 
-        if (!routeResult.isMatched()) {
-            // Execute during actions even if no transition
-            ActionResult duringResult = executeDuringActions(instance);
-            // Extract outputs before returning
-            List<String> outputs = extractAndClearOutputFrames(instance);
-            persistence.save(instance);
-            TransitionResult<S> stayResult = TransitionResult.stay(instance.getCurrentState(), duringResult);
-            stayResult.setOutputs(outputs);
-            return stayResult;
-        }
+  /** Timers should pass their captured revision and state to reject stale delivery. */
+  public TransitionResult<S> handleTimeout(String id, Long expectedVersion, S expectedState) {
+    return operate(id, null, Map.of(), false, null, true, expectedVersion, expectedState);
+  }
 
-        // Execute transition
-        TransitionResult<S> result = doTransition(instance, routeResult);
-        // Extract outputs before returning
-        List<String> outputs = extractAndClearOutputFrames(instance);
-        result.setOutputs(outputs);
-        persistence.save(instance);
-        return result;
-    }
-
-    /**
-     * Evaluate conditions and auto-transition (for LLM-based conditions)
-     *
-     * @param instanceId instance ID
-     * @param input      user input data
-     * @return transition result
-     */
-    public TransitionResult<S> evaluate(String instanceId, Map<String, Object> input) {
-        StateMachineInstance<S, C> instance = persistence.load(instanceId);
-
-        if (instance == null) {
-            return TransitionResult.error(null, "Instance not found: " + instanceId);
-        }
-
-        if (!instance.isRunning()) {
-            return TransitionResult.error(instance.getCurrentState(),
-                    "Instance is not running: status=" + instance.getStatus());
-        }
-
-        // Update context with input
-        updateContext(instance, input);
-
-        // Save input timestamp
-        instance.setLastInputAt(Instant.now());
-        persistence.save(instance);
-
-        // Execute during actions first
-        ActionResult duringResult = executeDuringActions(instance);
-        persistence.save(instance);
-
-        // Auto-route based on conditions
-        RouteResult<S> routeResult = router.autoRoute(instance.getCurrentState(), instance.getContext());
-
-        if (!routeResult.isMatched()) {
-            // Extract outputs from outputFrames and clear before returning
-            List<String> outputs = extractAndClearOutputFrames(instance);
-            TransitionResult<S> stayResult = TransitionResult.stay(instance.getCurrentState(), duringResult);
-            stayResult.setOutputs(outputs);
-            persistence.save(instance);
-            return stayResult;
-        }
-
-        // Execute transition
-        TransitionResult<S> result = doTransition(instance, routeResult);
-
-        // Extract outputs from outputFrames and clear before returning
-        List<String> outputs = extractAndClearOutputFrames(instance);
-        result.setOutputs(outputs);
-        persistence.save(instance);
-
-        return result;
-    }
-
-    /**
-     * Handle timeout for an instance
-     *
-     * @param instanceId instance ID
-     * @return transition result
-     */
-    public TransitionResult<S> handleTimeout(String instanceId) {
-        StateMachineInstance<S, C> instance = persistence.load(instanceId);
-
-        if (instance == null || !instance.isRunning()) {
-            return TransitionResult.error(null, "Instance not found or not running");
-        }
-
-        RouteResult<S> routeResult = router.timeoutRoute(instance.getCurrentState());
-
-        if (!routeResult.isMatched()) {
-            return TransitionResult.stay(instance.getCurrentState());
-        }
-
-        log.info("Handling timeout: instanceId={}, from={}, to={}",
-                instanceId, instance.getCurrentState(), routeResult.getTargetState());
-
-        TransitionResult<S> result = doTransition(instance, routeResult);
-        // Extract outputs before returning
-        List<String> outputs = extractAndClearOutputFrames(instance);
-        result.setOutputs(outputs);
-        persistence.save(instance);
-        return result;
-    }
-
-    /**
-     * Force jump to a specific state
-     *
-     * @param instanceId  instance ID
-     * @param targetState target state
-     * @param reason      reason for jump
-     * @return updated instance
-     */
-    public StateMachineInstance<S, C> jumpTo(String instanceId, S targetState, String reason) {
-        StateMachineInstance<S, C> instance = persistence.load(instanceId);
-
-        if (instance == null) {
-            throw new IllegalArgumentException("Instance not found: " + instanceId);
-        }
-
-        S previousState = instance.getCurrentState();
-
-        // Execute exit actions
-        executeExitActions(instance);
-
-        // Update state
-        instance.setPreviousState(previousState);
-        instance.setCurrentState(targetState);
-        instance.setLastTransitionAt(Instant.now());
-        instance.addTransitionRecord(previousState, targetState, "MANUAL_JUMP");
-
-        // Check if final
-        if (definition.isFinalState(targetState)) {
-            instance.setStatus(InstanceStatus.COMPLETED);
-        }
-
-        // Persist
-        persistence.save(instance);
-
-        // Execute entry actions
-        executeEntryActions(instance);
-        persistence.save(instance);
-
-        // Check and execute AUTO transition if exists (unless already completed)
-        if (instance.isRunning()) {
-            checkAndExecuteAutoTransition(instance);
-        }
-
-        log.info("Jumped to state: instanceId={}, from={}, to={}, reason={}",
-                instanceId, previousState, targetState, reason);
-
-        return instance;
-    }
-
-    /**
-     * Pause an instance
-     */
-    public void pause(String instanceId) {
-        StateMachineInstance<S, C> instance = persistence.load(instanceId);
-        if (instance != null && instance.isRunning()) {
-            instance.setStatus(InstanceStatus.PAUSED);
-            instance.setPausedAt(Instant.now());
-            persistence.save(instance);
-            log.info("FSM instance paused: instanceId={}", instanceId);
-        }
-    }
-
-    /**
-     * Cancel an instance
-     */
-    public void cancel(String instanceId) {
-        StateMachineInstance<S, C> instance = persistence.load(instanceId);
-        if (instance != null) {
-            instance.setStatus(InstanceStatus.CANCELLED);
-            persistence.save(instance);
-            log.info("FSM instance cancelled: instanceId={}", instanceId);
-        }
-    }
-
-    /**
-     * Check if an instance exists and is running
-     */
-    public boolean hasRunningInstance(String instanceId) {
-        StateMachineInstance<S, C> instance = persistence.load(instanceId);
-        return instance != null && instance.isRunning();
-    }
-
-    /**
-     * Get an existing instance by ID (returns null if not found)
-     */
-    public StateMachineInstance<S, C> getInstance(String instanceId) {
-        return persistence.load(instanceId);
-    }
-
-    // ========== Private Methods ==========
-
-    private TransitionResult<S> doTransition(StateMachineInstance<S, C> instance, RouteResult<S> routeResult) {
-        S sourceState = instance.getCurrentState();
-        S targetState = routeResult.getTargetState();
-        String transitionId = routeResult.getTransition().getTransitionId();
-
-        log.info("Executing transition: instanceId={}, transitionId={}, from={}, to={}",
-                instance.getInstanceId(), transitionId, sourceState, targetState);
-
-        // 1. Execute exit actions
-        executeExitActions(instance);
-
-        // 2. Execute transition actions and apply result to context
-        ActionResult transitionResult = actionExecutor.execute(
-                routeResult.getTransition().getActions(),
-                instance.getContext()
-        );
-        applyActionResultToContext(instance, transitionResult);
-
-        // 3. Update state
-        instance.setPreviousState(sourceState);
-        instance.setCurrentState(targetState);
-        instance.setLastTransitionAt(Instant.now());
-        instance.addTransitionRecord(sourceState, targetState, transitionId);
-
-        // 4. Persist after state update
-        persistence.save(instance);
-
-        // 5. Execute entry actions (applyActionResultToContext is called inside)
-        executeEntryActions(instance);
-
-        // 6. Check if final state
-        boolean completed = false;
-        if (definition.isFinalState(targetState)) {
-            instance.setStatus(InstanceStatus.COMPLETED);
-            completed = true;
-            log.info("FSM instance completed: instanceId={}, finalState={}", instance.getInstanceId(), targetState);
-        }
-
-        // 7. Final persist
-        persistence.save(instance);
-
-        // 8. Check and execute AUTO transition if exists (and not already completed)
-        if (!completed && instance.isRunning()) {
-            TransitionResult<S> autoResult = checkAndExecuteAutoTransition(instance);
-            if (autoResult != null && autoResult.isTransitioned()) {
-                // Return the auto transition result instead
-                return autoResult;
+  private TransitionResult<S> operate(
+      String id,
+      String eventId,
+      Map<String, Object> input,
+      boolean evaluate,
+      String event,
+      boolean timeout,
+      Long expectedVersion,
+      S expectedState) {
+    requireId(id);
+    validatePayload(input);
+    if (eventId != null && eventId.isBlank())
+      throw new IllegalArgumentException("eventId cannot be blank");
+    return exclusive(
+        id,
+        () -> {
+          var instance = load(id);
+          if (instance == null) return TransitionResult.error(null, "Instance not found: " + id);
+          var execution = new Execution(instance.getCurrentState());
+          if (eventId != null && instance.getProcessedEventIds().contains(eventId)) {
+            execution.duplicate = true;
+            return execution.result(instance);
+          }
+          if (!instance.isRunning())
+            return TransitionResult.error(
+                instance.getCurrentState(), "Instance is not running: " + instance.getStatus());
+          if (timeout
+              && (expectedVersion != null && instance.getVersion() != expectedVersion
+                  || expectedState != null
+                      && !Objects.equals(instance.getCurrentState(), expectedState)
+                  || instance.getDeadline() == null
+                  || clock.instant().isBefore(instance.getDeadline())))
+            return execution.result(instance);
+          long revision = instance.getVersion();
+          try {
+            if (input != null && !input.isEmpty()) {
+              adapter.apply(instance.getContext(), input);
+              changed(instance);
             }
-        }
+            if (!timeout) instance.setLastInputAt(clock.instant());
+            boolean proceed =
+                !evaluate
+                    || phase(
+                        instance,
+                        execution,
+                        states.get(instance.getCurrentState()).getDuringActions(),
+                        "during");
+            if (proceed) {
+              var route =
+                  timeout
+                      ? router.timeoutRoute(instance.getCurrentState())
+                      : evaluate
+                          ? router.autoRoute(instance.getCurrentState(), instance.getContext())
+                          : router.route(instance.getCurrentState(), event, instance.getContext());
+              if (route.isMatched()) {
+                advance(instance, execution, route);
+                auto(instance, execution);
+              } else if (!evaluate && !timeout)
+                phase(
+                    instance,
+                    execution,
+                    states.get(instance.getCurrentState()).getDuringActions(),
+                    "during");
+            }
+          } catch (RuntimeException ex) {
+            fail(instance, execution, "routing", ex.getMessage(), ex);
+          }
+          if (eventId != null) {
+            instance.getProcessedEventIds().add(eventId);
+            trim(instance.getProcessedEventIds(), options.maxEventIds());
+          }
+          retain(instance, execution);
+          commit(instance, revision);
+          return execution.result(instance);
+        });
+  }
 
-        // Outputs accumulate in outputFrames and are collected by the public operation.
+  public StateMachineInstance<S, C> jumpTo(String id, S target, String reason) {
+    return jump(id, target, reason, false);
+  }
 
-        if (completed) {
-            // 9. Execute completion delay for FINAL state (after all work done, before returning)
-            StateDefinition<S> targetStateDef = definition.getStateDefinition(targetState);
-            executeCompletionDelay(targetStateDef);
+  /**
+   * Explicit audited reopening; callers must ensure previously executed side effects can be
+   * repeated.
+   */
+  public StateMachineInstance<S, C> reopen(String id, S target, String reason) {
+    return jump(id, target, reason, true);
+  }
 
-            return TransitionResult.completed(sourceState, targetState, transitionId,
-                    ActionResult.success());
-        }
+  private StateMachineInstance<S, C> jump(String id, S target, String reason, boolean reopen) {
+    requireId(id);
+    requireState(target);
+    if (reason == null || reason.isBlank())
+      throw new IllegalArgumentException("A jump/reopen reason is required");
+    return exclusive(
+        id,
+        () -> {
+          var instance = load(id);
+          if (instance == null) throw new FSMException("Instance not found: " + id);
+          if (instance.isTerminal() && !reopen)
+            throw new FSMException("Terminal instance requires explicit reopen");
+          long revision = instance.getVersion();
+          if (reopen) {
+            instance.setStatus(InstanceStatus.RUNNING);
+            instance.setOutputAvailableAt(null);
+            instance.setFailurePhase(null);
+            instance.setFailureMessage(null);
+          }
+          var execution = new Execution(instance.getCurrentState());
+          var route =
+              RouteResult.matched(
+                  TransitionDefinition.<S>builder()
+                      .transitionId(reopen ? "REOPEN" : "MANUAL_JUMP")
+                      .source(instance.getCurrentState())
+                      .target(target)
+                      .build(),
+                  ConditionResult.satisfied());
+          advance(instance, execution, route);
+          if (!execution.steps.isEmpty()) execution.steps.get(0).setReason(reason);
+          auto(instance, execution);
+          retain(instance, execution);
+          commit(instance, revision);
+          return resultSnapshot(instance, execution);
+        });
+  }
 
-        return TransitionResult.success(sourceState, targetState, transitionId,
-                ActionResult.success());
-    }
+  public void pause(String id) {
+    status(id, true);
+  }
 
-    private ActionResult executeEntryActions(StateMachineInstance<S, C> instance) {
-        StateDefinition<S> stateDef = definition.getStateDefinition(instance.getCurrentState());
+  public void cancel(String id) {
+    status(id, false);
+  }
 
-        if (stateDef == null || stateDef.getEntryActions() == null || stateDef.getEntryActions().isEmpty()) {
-            return ActionResult.success();
-        }
-
-        log.debug("Executing entry actions: state={}", instance.getCurrentState());
-        ActionResult result = actionExecutor.execute(stateDef.getEntryActions(), instance.getContext());
-
-        // Apply ActionResult to context
-        applyActionResultToContext(instance, result);
-
-        return result;
-    }
-
-    /**
-     * Check and execute AUTO transition after @OnEntry completes
-     * AUTO transitions trigger immediately without waiting for user input
-     * This enables intermediate states that process and immediately proceed
-     *
-     * @param instance the FSM instance
-     * @return TransitionResult if auto transition executed, null otherwise
-     */
-    private TransitionResult<S> checkAndExecuteAutoTransition(StateMachineInstance<S, C> instance) {
-        if (instance == null || !instance.isRunning()) {
+  private void status(String id, boolean pause) {
+    requireId(id);
+    exclusive(
+        id,
+        () -> {
+          var instance = load(id);
+          if (instance == null || instance.isTerminal() || pause && !instance.isRunning())
             return null;
+          long revision = instance.getVersion();
+          instance.setStatus(pause ? InstanceStatus.PAUSED : InstanceStatus.CANCELLED);
+          if (pause) instance.setPausedAt(clock.instant());
+          commit(instance, revision);
+          return null;
+        });
+  }
+
+  private void advance(
+      StateMachineInstance<S, C> instance, Execution execution, RouteResult<S> route) {
+    if (execution.failure != null) return;
+    requireState(route.getTargetState());
+    if (!Objects.equals(instance.getCurrentState(), route.getTransition().getSource()))
+      throw new IllegalArgumentException("Route source does not match current state");
+    var condition = route.getConditionResult();
+    if (condition != null) {
+      execution.conditions.add(condition);
+      if (condition.getExtractedData() != null && !condition.getExtractedData().isEmpty()) {
+        validatePayload(condition.getExtractedData());
+        adapter.apply(instance.getContext(), condition.getExtractedData());
+        execution.updates.putAll(condition.getExtractedData());
+        changed(instance);
+      }
+    }
+    if (!phase(
+        instance, execution, states.get(instance.getCurrentState()).getExitActions(), "exit"))
+      return;
+    if (!phase(instance, execution, route.getTransition().getActions(), "transition")) return;
+    S previous = instance.getCurrentState();
+    instance.setPreviousState(previous);
+    instance.setCurrentState(route.getTargetState());
+    instance.setLastTransitionAt(clock.instant());
+    enter(instance);
+    var record =
+        new StateMachineInstance.TransitionRecord<S>(
+            previous,
+            instance.getCurrentState(),
+            route.getTransition().getTransitionId(),
+            clock.instant(),
+            null);
+    instance.getTransitionHistory().add(record);
+    execution.steps.add(record);
+    if (phase(
+        instance, execution, states.get(instance.getCurrentState()).getEntryActions(), "entry"))
+      completeIfFinal(instance);
+  }
+
+  private void auto(StateMachineInstance<S, C> instance, Execution execution) {
+    int steps = 0;
+    while (instance.isRunning() && execution.failure == null) {
+      try {
+        var route = router.findAutoTransition(instance.getCurrentState());
+        if (!route.isMatched()) break;
+        if (++steps > options.maxAutoSteps()) {
+          fail(instance, execution, "auto", "AUTO step budget exceeded", null);
+          break;
         }
+        advance(instance, execution, route);
+      } catch (RuntimeException ex) {
+        fail(instance, execution, "auto", ex.getMessage(), ex);
+        break;
+      }
+    }
+  }
 
-        S currentState = instance.getCurrentState();
-        RouteResult<S> autoRoute = router.findAutoTransition(currentState);
+  private boolean phase(
+      StateMachineInstance<S, C> instance,
+      Execution execution,
+      List<ActionDefinition> definitions,
+      String phase) {
+    var result = actions.execute(definitions, instance.getContext());
+    if (result.getOutputs() != null) execution.outputs.addAll(result.getOutputs());
+    if (result.getContextUpdates() != null) execution.updates.putAll(result.getContextUpdates());
+    if (result.getCompletedActionIds() != null)
+      execution.completed.addAll(result.getCompletedActionIds());
+    try {
+      if (result.getContextUpdates() != null && !result.getContextUpdates().isEmpty())
+        changed(instance);
+    } catch (RuntimeException ex) {
+      fail(instance, execution, "callback", ex.getMessage(), ex);
+      return false;
+    }
+    if (!result.isSuccess()) {
+      fail(instance, execution, phase, result.getErrorMessage(), result.getException());
+      return false;
+    }
+    return true;
+  }
 
-        if (!autoRoute.isMatched()) {
-            return null;
-        }
+  private void fail(
+      StateMachineInstance<S, C> instance,
+      Execution execution,
+      String phase,
+      String message,
+      Exception cause) {
+    execution.failure = message == null ? "Execution failed" : message;
+    execution.phase = phase;
+    execution.cause = cause;
+    instance.setStatus(InstanceStatus.FAILED);
+    instance.setFailurePhase(phase);
+    instance.setFailureMessage(execution.failure);
+  }
 
-        log.info("Executing AUTO transition: instanceId={}, from={}, to={}",
-                instance.getInstanceId(), currentState, autoRoute.getTransition().getTarget());
+  private void enter(StateMachineInstance<S, C> instance) {
+    requireState(instance.getCurrentState());
+    instance.setEnteredAt(clock.instant());
+    Duration timeout = states.get(instance.getCurrentState()).getTimeout();
+    instance.setDeadline(timeout == null ? null : clock.instant().plus(timeout));
+  }
 
-        // Execute the auto transition (this will recursively check for more AUTO transitions)
-        return doTransition(instance, autoRoute);
+  private void completeIfFinal(StateMachineInstance<S, C> instance) {
+    if (states.get(instance.getCurrentState()).getType() == StateType.FINAL) {
+      instance.setStatus(InstanceStatus.COMPLETED);
+      instance.setDeadline(null);
+      Duration delay = states.get(instance.getCurrentState()).getCompletionDelay();
+      instance.setOutputAvailableAt(clock.instant().plus(delay == null ? Duration.ZERO : delay));
+    }
+  }
+
+  private void changed(StateMachineInstance<S, C> instance) {
+    instance.markContextDirty();
+    var callback = contextUpdateCallback;
+    if (callback != null) callback.accept(adapter.copy(instance.getContext()));
+  }
+
+  private void retain(StateMachineInstance<S, C> instance, Execution execution) {
+    instance.getOutputHistory().addAll(execution.outputs);
+    trim(instance.getOutputHistory(), options.maxOutputHistory());
+    trim(instance.getTransitionHistory(), options.maxHistory());
+  }
+
+  private static void trim(List<?> values, int limit) {
+    if (values.size() > limit) values.subList(0, values.size() - limit).clear();
+  }
+
+  private void commit(StateMachineInstance<S, C> instance, long expectedVersion) {
+    instance.setVersion(expectedVersion + 1);
+    if (!persistence.compareAndSet(snapshot(instance), expectedVersion))
+      throw new FSMException("Snapshot conflict: " + instance.getInstanceId());
+  }
+
+  private StateMachineInstance<S, C> snapshot(StateMachineInstance<S, C> instance) {
+    return InstanceSnapshots.copy(instance, adapter);
+  }
+
+  private StateMachineInstance<S, C> resultSnapshot(
+      StateMachineInstance<S, C> instance, Execution execution) {
+    execution.result(instance);
+    var result = snapshot(instance);
+    result.setOutputs(new ArrayList<>(execution.outputs));
+    return result;
+  }
+
+  private StateMachineInstance<S, C> load(String id) {
+    var stored = persistence.load(id);
+    if (stored == null) return null;
+    if (!definition.getMachineId().equals(stored.getMachineId()))
+      throw new FSMException("Instance belongs to another machine: " + id);
+    if (!definitionVersion.equals(stored.getDefinitionVersion()))
+      throw new FSMException("Definition version mismatch: " + id);
+    requireState(stored.getCurrentState());
+    return snapshot(stored);
+  }
+
+  private <T> T exclusive(String id, java.util.function.Supplier<T> operation) {
+    if (EXECUTING.get())
+      throw new FSMException(
+          "Nested mutating engine calls are not allowed; enqueue a follow-up event");
+    return persistence.withInstanceLock(
+        id,
+        () -> {
+          EXECUTING.set(true);
+          try {
+            return operation.get();
+          } finally {
+            EXECUTING.remove();
+          }
+        });
+  }
+
+  private static void requireId(String id) {
+    if (id == null || id.isBlank()) throw new IllegalArgumentException("instanceId is required");
+  }
+
+  private void requireState(S state) {
+    if (!states.containsKey(state)) throw new IllegalArgumentException("Undefined state: " + state);
+  }
+
+  private void validateContext(C context) {
+    Objects.requireNonNull(context, "context");
+    adapter.copy(context);
+    if (context instanceof Map<?, ?> map) validatePayload(map);
+  }
+
+  private static void validatePayload(Map<?, ?> input) {
+    if (input != null && (input.containsKey("outputFrames") || input.containsKey("outputHistory")))
+      throw new IllegalArgumentException(
+          "Output metadata is reserved; use result.outputs and instance.outputHistory");
+  }
+
+  private final class Execution {
+    final S origin;
+    final String executionId = UUID.randomUUID().toString();
+    final long startedNanos = System.nanoTime();
+    boolean duplicate;
+    final List<String> outputs = new ArrayList<>();
+    final Map<String, Object> updates = new LinkedHashMap<>();
+    final List<String> completed = new ArrayList<>();
+    final List<StateMachineInstance.TransitionRecord<S>> steps = new ArrayList<>();
+    final List<ConditionResult> conditions = new ArrayList<>();
+    String failure;
+    String phase;
+    Exception cause;
+
+    Execution(S origin) {
+      this.origin = origin;
     }
 
-    /**
-     * Execute completion delay for FINAL state.
-     * Called after all work (actions, persistence) is done, before returning to caller.
-     * Useful for cleanup tasks, rate limiting, ensuring client receives all messages, etc.
-     *
-     * @param stateDef the state definition to check for completion delay
-     */
-    private void executeCompletionDelay(StateDefinition<S> stateDef) {
-        if (stateDef == null || stateDef.getCompletionDelay() == null) {
-            return;
-        }
-
-        long delayMs = stateDef.getCompletionDelay().toMillis();
-        if (delayMs <= 0) {
-            return;
-        }
-
-        log.info("Executing completion delay: state={}, delayMs={}", stateDef.getState(), delayMs);
+    TransitionResult<S> result(StateMachineInstance<S, C> instance) {
+      if (failure == null && instance.getStatus() == InstanceStatus.FAILED) {
+        failure = instance.getFailureMessage();
+        phase = instance.getFailurePhase();
+      }
+      var listener = executionListener;
+      if (listener != null) {
         try {
-            Thread.sleep(delayMs);
-            log.debug("Completion delay finished: state={}", stateDef.getState());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            log.warn("Completion delay interrupted: state={}", stateDef.getState());
+          listener.onExecution(
+              new ExecutionEvent<>(
+                  executionId,
+                  definition.getMachineId(),
+                  instance.getInstanceId(),
+                  origin,
+                  instance.getCurrentState(),
+                  instance.getStatus(),
+                  phase,
+                  duplicate,
+                  steps.size(),
+                  outputs.size(),
+                  Math.max(0, System.nanoTime() - startedNanos),
+                  clock.instant()));
+        } catch (RuntimeException ex) {
+          org.slf4j.LoggerFactory.getLogger(StateMachineEngine.class)
+              .warn("Execution listener failed for {}", instance.getInstanceId(), ex);
         }
+      }
+      return TransitionResult.<S>builder()
+          .executionId(executionId)
+          .duplicate(duplicate)
+          .fromState(origin)
+          .toState(instance.getCurrentState())
+          .transitioned(!steps.isEmpty())
+          .transitionId(steps.isEmpty() ? null : steps.get(0).getTransitionId())
+          .steps(new ArrayList<>(steps))
+          .conditionResult(conditions.isEmpty() ? null : conditions.get(0))
+          .conditionResults(new ArrayList<>(conditions))
+          .completed(instance.getStatus() == InstanceStatus.COMPLETED)
+          .outputAvailableAt(instance.getOutputAvailableAt())
+          .outputs(new ArrayList<>(outputs))
+          .actionResult(
+              ActionResult.builder()
+                  .success(failure == null)
+                  .outputs(new ArrayList<>(outputs))
+                  .contextUpdates(new LinkedHashMap<>(updates))
+                  .completedActionIds(new ArrayList<>(completed))
+                  .errorMessage(failure)
+                  .exception(cause)
+                  .build())
+          .errorMessage(failure)
+          .failedPhase(phase)
+          .build();
     }
-
-    private void executeExitActions(StateMachineInstance<S, C> instance) {
-        StateDefinition<S> stateDef = definition.getStateDefinition(instance.getCurrentState());
-        if (stateDef == null || stateDef.getExitActions() == null || stateDef.getExitActions().isEmpty()) {
-            return;
-        }
-
-        log.debug("Executing exit actions: state={}", instance.getCurrentState());
-        actionExecutor.execute(stateDef.getExitActions(), instance.getContext());
-    }
-
-    private ActionResult executeDuringActions(StateMachineInstance<S, C> instance) {
-        StateDefinition<S> stateDef = definition.getStateDefinition(instance.getCurrentState());
-        if (stateDef == null || stateDef.getDuringActions() == null || stateDef.getDuringActions().isEmpty()) {
-            return ActionResult.success();
-        }
-
-        log.debug("Executing during actions: state={}", instance.getCurrentState());
-        ActionResult result = actionExecutor.execute(stateDef.getDuringActions(), instance.getContext());
-
-        // Apply ActionResult to context
-        applyActionResultToContext(instance, result);
-
-        return result;
-    }
-
-    @SuppressWarnings("unchecked")
-    private void updateContext(StateMachineInstance<S, C> instance, Map<String, Object> input) {
-        if (input == null || input.isEmpty()) {
-            return;
-        }
-
-        C context = instance.getContext();
-        if (context instanceof Map) {
-            ((Map<String, Object>) context).putAll(input);
-            instance.markContextDirty();
-        }
-
-        // Notify callback
-        if (contextUpdateCallback != null) {
-            contextUpdateCallback.accept(context);
-        }
-    }
-
-    /**
-     * Apply ActionResult to context:
-     * 1. Apply contextUpdates to context map
-     * 2. Add outputs to outputFrames (transient, for current operation)
-     * 3. Add outputs to outputHistory (persistent, for action reference)
-     */
-    @SuppressWarnings("unchecked")
-    private void applyActionResultToContext(StateMachineInstance<S, C> instance, ActionResult result) {
-        if (result == null) {
-            return;
-        }
-
-        C context = instance.getContext();
-        if (!(context instanceof Map)) {
-            return;
-        }
-
-        Map<String, Object> contextMap = (Map<String, Object>) context;
-
-        // 1. Apply context updates
-        if (result.getContextUpdates() != null && !result.getContextUpdates().isEmpty()) {
-            contextMap.putAll(result.getContextUpdates());
-            instance.markContextDirty();
-            log.debug("Applied {} context updates from ActionResult", result.getContextUpdates().size());
-        }
-
-        // 2. Add outputs to outputFrames (transient - cleared after retrieval, NOT persisted)
-        // and outputHistory (persistent - kept for action reference)
-        if (result.getOutputs() != null && !result.getOutputs().isEmpty()) {
-            // outputFrames - transient, for current operation output
-            Object framesObj = contextMap.get("outputFrames");
-            List<String> frames;
-            if (framesObj instanceof List) {
-                frames = (List<String>) framesObj;
-            } else {
-                frames = new java.util.ArrayList<>();
-                contextMap.put("outputFrames", frames);
-            }
-            frames.addAll(result.getOutputs());
-
-            // outputHistory - persistent, for action reference to historical outputs
-            Object historyObj = contextMap.get("outputHistory");
-            List<String> history;
-            if (historyObj instanceof List) {
-                history = (List<String>) historyObj;
-            } else {
-                history = new java.util.ArrayList<>();
-                contextMap.put("outputHistory", history);
-            }
-            history.addAll(result.getOutputs());
-
-            instance.markContextDirty();
-            log.debug("Added {} outputs to outputFrames and outputHistory", result.getOutputs().size());
-        }
-    }
-
-    private List<S> calculateSkippedStates(S startState) {
-        List<S> skipped = new ArrayList<>();
-        S initial = definition.getInitialState();
-
-        if (!initial.equals(startState)) {
-            // Simple approach: just mark initial as skipped if not starting from it
-            // A more sophisticated approach would trace the path
-            skipped.add(initial);
-        }
-
-        return skipped;
-    }
-
-    /**
-     * Extract outputs from outputFrames and clear it.
-     * This should be called before returning results to ensure outputs are
-     * passed to caller and not left in context (which gets persisted without outputFrames).
-     */
-    @SuppressWarnings("unchecked")
-    private List<String> extractAndClearOutputFrames(StateMachineInstance<S, C> instance) {
-        C context = instance.getContext();
-        if (!(context instanceof Map)) {
-            return new ArrayList<>();
-        }
-
-        Map<String, Object> contextMap = (Map<String, Object>) context;
-        Object framesObj = contextMap.get("outputFrames");
-
-        if (framesObj instanceof List) {
-            List<String> frames = (List<String>) framesObj;
-            List<String> result = new ArrayList<>(frames);
-            frames.clear(); // Clear after extracting
-            instance.markContextDirty();
-            return result;
-        }
-
-        return new ArrayList<>();
-    }
+  }
 }

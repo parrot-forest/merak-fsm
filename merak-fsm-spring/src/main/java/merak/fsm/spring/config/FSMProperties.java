@@ -1,65 +1,27 @@
 package merak.fsm.spring.config;
 
 import lombok.Data;
+import merak.fsm.core.ExecutionOptions;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * @author zshuo336@gmail.com
+ * Effective local execution settings. Unsupported storage/scheduler settings fail binding. External
+ * storage and scheduling are explicit integrations, not configuration promises.
  *
- * FSM Configuration Properties
+ * @author zshuo336@gmail.com
  */
 @Data
-@ConfigurationProperties(prefix = "fsm")
+@ConfigurationProperties(prefix = "fsm", ignoreUnknownFields = false)
 public class FSMProperties {
+  private boolean enabled = true;
+  private int maxAutoSteps = 128;
+  private int maxHistory = 1000;
+  private int maxOutputHistory = 1000;
+  private int maxEventIds = 256;
+  private int maxInstances = 10000;
 
-    /**
-     * Whether to enable FSM auto-configuration
-     */
-    private boolean enabled = true;
-
-    /**
-     * Persistence configuration
-     */
-    private Persistence persistence = new Persistence();
-
-    /**
-     * Timeout configuration
-     */
-    private Timeout timeout = new Timeout();
-
-    @Data
-    public static class Persistence {
-        /**
-         * Persistence type: memory, redis, tiered
-         */
-        private String type = "memory";
-
-        /**
-         * Redis key prefix for FSM instances
-         */
-        private String redisPrefix = "fsm:instance:";
-
-        /**
-         * Redis TTL in hours
-         */
-        private int redisTtlHours = 24;
-
-        /**
-         * Whether to sync to database asynchronously
-         */
-        private boolean asyncDbSync = true;
-    }
-
-    @Data
-    public static class Timeout {
-        /**
-         * Whether to enable timeout handling
-         */
-        private boolean enabled = true;
-
-        /**
-         * Timeout check interval in seconds
-         */
-        private int checkIntervalSeconds = 5;
-    }
+  public ExecutionOptions executionOptions() {
+    if (maxInstances < 1) throw new IllegalArgumentException("fsm.max-instances must be positive");
+    return new ExecutionOptions(maxAutoSteps, maxHistory, maxOutputHistory, maxEventIds);
+  }
 }

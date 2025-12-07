@@ -1,0 +1,139 @@
+{
+  "status": "complete",
+  "author": "zshuo336@gmail.com",
+  "date": "2026-12-07",
+  "source": "https://api.osv.dev/v1/querybatch",
+  "scope": "Pre-upgrade third-party Maven coordinates from the generated SBOM; not an exploitability assessment.",
+  "queried_components": 22,
+  "matched_components": 6,
+  "components": [
+    {
+      "package": "org.projectlombok:lombok",
+      "version": "1.18.38",
+      "advisories": []
+    },
+    {
+      "package": "org.slf4j:slf4j-api",
+      "version": "2.0.17",
+      "advisories": []
+    },
+    {
+      "package": "ch.qos.logback:logback-classic",
+      "version": "1.5.18",
+      "advisories": []
+    },
+    {
+      "package": "ch.qos.logback:logback-core",
+      "version": "1.5.18",
+      "advisories": [
+        "GHSA-25qh-j22f-pwp8",
+        "GHSA-jhq6-gfmj-v8fx",
+        "GHSA-p47f-322f-whfh",
+        "GHSA-qqpg-mvqg-649v"
+      ]
+    },
+    {
+      "package": "org.springframework.boot:spring-boot-starter",
+      "version": "3.5.5",
+      "advisories": []
+    },
+    {
+      "package": "org.springframework.boot:spring-boot",
+      "version": "3.5.5",
+      "advisories": [
+        "GHSA-wwpq-f5c3-7hvx"
+      ]
+    },
+    {
+      "package": "org.springframework:spring-context",
+      "version": "6.2.10",
+      "advisories": []
+    },
+    {
+      "package": "org.springframework:spring-aop",
+      "version": "6.2.10",
+      "advisories": []
+    },
+    {
+      "package": "org.springframework:spring-beans",
+      "version": "6.2.10",
+      "advisories": []
+    },
+    {
+      "package": "org.springframework:spring-expression",
+      "version": "6.2.10",
+      "advisories": [
+        "GHSA-9f52-rjqv-25qv",
+        "GHSA-r5w3-xv2f-j59q",
+        "GHSA-wxpp-56q6-5pcg"
+      ]
+    },
+    {
+      "package": "io.micrometer:micrometer-observation",
+      "version": "1.15.3",
+      "advisories": []
+    },
+    {
+      "package": "io.micrometer:micrometer-commons",
+      "version": "1.15.3",
+      "advisories": []
+    },
+    {
+      "package": "org.springframework.boot:spring-boot-autoconfigure",
+      "version": "3.5.5",
+      "advisories": [
+        "GHSA-ggg2-9786-hwc8"
+      ]
+    },
+    {
+      "package": "org.springframework.boot:spring-boot-starter-logging",
+      "version": "3.5.5",
+      "advisories": []
+    },
+    {
+      "package": "org.apache.logging.log4j:log4j-to-slf4j",
+      "version": "2.24.3",
+      "advisories": []
+    },
+    {
+      "package": "org.apache.logging.log4j:log4j-api",
+      "version": "2.24.3",
+      "advisories": [
+        "GHSA-qv9r-c865-cp47"
+      ]
+    },
+    {
+      "package": "org.slf4j:jul-to-slf4j",
+      "version": "2.0.17",
+      "advisories": []
+    },
+    {
+      "package": "org.springframework:spring-core",
+      "version": "6.2.10",
+      "advisories": [
+        "GHSA-659m-px2c-25wj",
+        "GHSA-jmp9-x22r-554x"
+      ]
+    },
+    {
+      "package": "org.springframework:spring-jcl",
+      "version": "6.2.10",
+      "advisories": []
+    },
+    {
+      "package": "org.yaml:snakeyaml",
+      "version": "2.4",
+      "advisories": []
+    },
+    {
+      "package": "jakarta.annotation:jakarta.annotation-api",
+      "version": "2.1.1",
+      "advisories": []
+    },
+    {
+      "package": "org.springframework.boot:spring-boot-configuration-processor",
+      "version": "3.5.5",
+      "advisories": []
+    }
+  ]
+}
