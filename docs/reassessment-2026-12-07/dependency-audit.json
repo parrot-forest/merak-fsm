@@ -1,0 +1,122 @@
+{
+  "status": "complete",
+  "author": "zshuo336@gmail.com",
+  "queried_at_utc": "2026-12-07T10:10:22.732285+00:00",
+  "source": "https://api.osv.dev/v1/querybatch",
+  "sbom": "target/bom.json",
+  "scope": "Third-party Maven coordinates exported in this SBOM; excludes own modules. Not an exploitability assessment or build-plugin audit.",
+  "queried_components": 22,
+  "matched_components": 0,
+  "components": [
+    {
+      "package": "ch.qos.logback:logback-classic",
+      "version": "1.5.34",
+      "advisories": []
+    },
+    {
+      "package": "ch.qos.logback:logback-core",
+      "version": "1.5.34",
+      "advisories": []
+    },
+    {
+      "package": "io.micrometer:micrometer-commons",
+      "version": "1.15.12",
+      "advisories": []
+    },
+    {
+      "package": "io.micrometer:micrometer-observation",
+      "version": "1.15.12",
+      "advisories": []
+    },
+    {
+      "package": "jakarta.annotation:jakarta.annotation-api",
+      "version": "2.1.1",
+      "advisories": []
+    },
+    {
+      "package": "org.apache.logging.log4j:log4j-api",
+      "version": "2.25.6",
+      "advisories": []
+    },
+    {
+      "package": "org.apache.logging.log4j:log4j-to-slf4j",
+      "version": "2.25.6",
+      "advisories": []
+    },
+    {
+      "package": "org.projectlombok:lombok",
+      "version": "1.18.46",
+      "advisories": []
+    },
+    {
+      "package": "org.slf4j:jul-to-slf4j",
+      "version": "2.0.18",
+      "advisories": []
+    },
+    {
+      "package": "org.slf4j:slf4j-api",
+      "version": "2.0.18",
+      "advisories": []
+    },
+    {
+      "package": "org.springframework:spring-aop",
+      "version": "6.2.19",
+      "advisories": []
+    },
+    {
+      "package": "org.springframework:spring-beans",
+      "version": "6.2.19",
+      "advisories": []
+    },
+    {
+      "package": "org.springframework:spring-context",
+      "version": "6.2.19",
+      "advisories": []
+    },
+    {
+      "package": "org.springframework:spring-core",
+      "version": "6.2.19",
+      "advisories": []
+    },
+    {
+      "package": "org.springframework:spring-expression",
+      "version": "6.2.19",
+      "advisories": []
+    },
+    {
+      "package": "org.springframework:spring-jcl",
+      "version": "6.2.19",
+      "advisories": []
+    },
+    {
+      "package": "org.springframework.boot:spring-boot",
+      "version": "3.5.16",
+      "advisories": []
+    },
+    {
+      "package": "org.springframework.boot:spring-boot-autoconfigure",
+      "version": "3.5.16",
+      "advisories": []
+    },
+    {
+      "package": "org.springframework.boot:spring-boot-configuration-processor",
+      "version": "3.5.16",
+      "advisories": []
+    },
+    {
+      "package": "org.springframework.boot:spring-boot-starter",
+      "version": "3.5.16",
+      "advisories": []
+    },
+    {
+      "package": "org.springframework.boot:spring-boot-starter-logging",
+      "version": "3.5.16",
+      "advisories": []
+    },
+    {
+      "package": "org.yaml:snakeyaml",
+      "version": "2.4",
+      "advisories": []
+    }
+  ]
+}

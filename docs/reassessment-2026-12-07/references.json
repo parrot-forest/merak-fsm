@@ -1,0 +1,123 @@
+{
+  "author": "zshuo336@gmail.com",
+  "retrieved_at_utc": "2026-12-07T10:08:08.526682+00:00",
+  "method": "GitHub public repository metadata and README API plus official reference documents; no comparative performance tests. Sources retrieved during this review; individual file SHA-256 records identify observations.",
+  "projects": [
+    {
+      "repository": "spring-projects/spring-statemachine",
+      "url": "https://github.com/spring-attic/spring-statemachine",
+      "archived": true,
+      "default_branch": "main",
+      "pushed_at": "2026-07-05T20:45:56Z",
+      "license": "Apache-2.0",
+      "readme_url": "https://github.com/spring-attic/spring-statemachine/blob/main/README.adoc",
+      "readme_blob_sha": "a998643f751c2d794266b8cc4af85a07114bba67",
+      "readme_sha256": "8e9e04d532c6f82bf28f2600f71c6b25341283dd63763249d9a4f92b4162cbbe",
+      "status": "retrieved"
+    },
+    {
+      "repository": "hekailiang/squirrel",
+      "url": "https://github.com/hekailiang/squirrel",
+      "archived": false,
+      "default_branch": "master",
+      "pushed_at": "2024-06-04T09:56:25Z",
+      "license": "NOASSERTION",
+      "readme_url": "https://github.com/hekailiang/squirrel/blob/master/README.md",
+      "readme_blob_sha": "8923d2e10bc8d0e890acce37822cbca1a32cdd74",
+      "readme_sha256": "f856e1ea585f0ce860b7fbc7c0e882538ac9a1702d78ba2a6500e32a952a79fb",
+      "status": "retrieved"
+    },
+    {
+      "repository": "stateless4j/stateless4j",
+      "url": "https://github.com/stateless4j/stateless4j",
+      "archived": false,
+      "default_branch": "master",
+      "pushed_at": "2023-06-17T01:34:38Z",
+      "license": "Apache-2.0",
+      "readme_url": "https://github.com/stateless4j/stateless4j/blob/master/README.md",
+      "readme_blob_sha": "9472cd5ae7fc2dacb73ef729451946b7bcdec970",
+      "readme_sha256": "f58686b5ce3cab3870b8a933a083b245a39adee63f1d0d646c233d401bc14d2c",
+      "status": "retrieved"
+    },
+    {
+      "repository": "alibaba/COLA",
+      "url": "https://github.com/alibaba/COLA",
+      "archived": false,
+      "default_branch": "master",
+      "pushed_at": "2026-08-31T09:36:38Z",
+      "license": "LGPL-2.1",
+      "readme_url": "https://github.com/alibaba/COLA/blob/master/README.md",
+      "readme_blob_sha": "9bb8a16dc521fb9eb98bd62ef9a4b578507e507a",
+      "readme_sha256": "e8f2fe84839676a92cdf012bf0d745c86366f43a9acdec5c1b9ac79968156e45",
+      "status": "retrieved"
+    },
+    {
+      "repository": "apache/commons-scxml",
+      "url": "https://github.com/apache/commons-scxml",
+      "archived": false,
+      "default_branch": "master",
+      "pushed_at": "2026-11-30T18:32:11Z",
+      "license": "Apache-2.0",
+      "readme_url": "https://github.com/apache/commons-scxml/blob/master/README.md",
+      "readme_blob_sha": "7d37c1f303535e4805d4c48418a5524ce053fb1e",
+      "readme_sha256": "ec7781379d2a1128aed8a17f7fb00e55bcdb3f44388514291273483b1a8a6e68",
+      "status": "retrieved"
+    },
+    {
+      "repository": "temporalio/sdk-java",
+      "url": "https://github.com/temporalio/sdk-java",
+      "archived": false,
+      "default_branch": "main",
+      "pushed_at": "2026-12-06T23:38:51Z",
+      "license": "Apache-2.0",
+      "readme_url": "https://github.com/temporalio/sdk-java/blob/main/README.md",
+      "readme_blob_sha": "27b6f6328887819ac7c90f6a648385feb0f05207",
+      "readme_sha256": "1c826c43a6168077387c56e44dd5e5389384b670b65ccfec8bd87191d9789520",
+      "status": "retrieved"
+    },
+    {
+      "repository": "flowable/flowable-engine",
+      "url": "https://github.com/flowable/flowable-engine",
+      "archived": false,
+      "default_branch": "main",
+      "pushed_at": "2026-12-06T14:03:10Z",
+      "license": "Apache-2.0",
+      "readme_url": "https://github.com/flowable/flowable-engine/blob/main/README.md",
+      "readme_blob_sha": "ea660bba673857ac169993240a815f1d82486101",
+      "readme_sha256": "9302e5e07a11b4f87b41515324fa105dcfc42b2207964233fb0eba0596c37c13",
+      "status": "retrieved"
+    },
+    {
+      "repository": "statelyai/xstate",
+      "url": "https://github.com/statelyai/xstate",
+      "archived": false,
+      "default_branch": "next",
+      "pushed_at": "2026-12-07T10:01:23Z",
+      "license": "MIT",
+      "readme_url": "https://github.com/statelyai/xstate/blob/next/README.md",
+      "readme_blob_sha": "41f704518bb6d42c6e5eaf1fe472c76c63a8933c",
+      "readme_sha256": "7801db478d78765d01b9335e9f27d6beac6e25c27b04950b3086ca2102b42d5a",
+      "status": "retrieved"
+    }
+  ],
+  "additional_sources": [
+    {
+      "name": "spring-reference",
+      "url": "https://docs.spring.io/spring-statemachine/docs/current/reference/",
+      "sha256": "437f5a7e5f88aa2247ad3517aa4df562084ca9c959f2d29ae32ecec472fa3487",
+      "status": "retrieved"
+    },
+    {
+      "name": "scxml-home",
+      "url": "https://commons.apache.org/proper/commons-scxml/",
+      "sha256": "b649b5928cb9f9fbbb011237e53a3ed153cdf0acfd5b6743f599b2546af56e8d",
+      "status": "retrieved"
+    },
+    {
+      "name": "cola-component",
+      "url": "https://raw.githubusercontent.com/alibaba/COLA/master/cola-components/cola-component-statemachine/README.md",
+      "sha256": "0a8b715e38f95631c439de5876ce4ab05bda055ed73ee49f95f9ab2854c7274d",
+      "status": "retrieved"
+    }
+  ]
+}

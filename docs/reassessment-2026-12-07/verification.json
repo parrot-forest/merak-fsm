@@ -1,0 +1,76 @@
+{
+  "author": "zshuo336@gmail.com",
+  "baseline": "8c38f67cae279479e76b47f71c9e0441cfca55a7",
+  "review_date": "2026-12-07",
+  "timezone": "Asia/Shanghai",
+  "builds": {
+    "17": {
+      "command": "MAVEN_SKIP_RC=1 ./mvnw -s .mvn/public-settings.xml -B -ntp -Pquality,release,sbom clean verify",
+      "result": "BUILD SUCCESS",
+      "tests": 541,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "finished_at": "2026-12-07T18:06:16+08:00",
+      "log_sha256": "9040b448549e0407e9271886cba189ab7467eb42e0feb2556df95189aaeaf0d9"
+    },
+    "21": {
+      "command": "MAVEN_SKIP_RC=1 ./mvnw -s .mvn/public-settings.xml -B -ntp -Pquality,release,sbom clean verify",
+      "result": "BUILD SUCCESS",
+      "tests": 541,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "finished_at": "2026-12-07T18:08:26+08:00",
+      "log_sha256": "ce08c175f581219697ec32e9196b70cabfc9ae865fcd77fc75d9373822d9d9be"
+    }
+  },
+  "python_tests": {
+    "tests": 4,
+    "failures": 0,
+    "errors": 0
+  },
+  "source_changes": "No production source, existing tests, or build configuration modified for this reassessment.",
+  "remote_ci_executed": false,
+  "observations": {
+    "tests": 8,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "meaning": "Passing tests confirm baseline observations; these are not desired-behavior acceptance tests.",
+    "cases": [
+      {
+        "test": "invalidNumericInputSelectsFallbackWithoutExposingFailedGuard",
+        "observed": true
+      },
+      {
+        "test": "missingActionIdIsAcceptedAndReportedAsNull",
+        "observed": true
+      },
+      {
+        "test": "negativeAnnotationTimeoutSilentlyDisappears",
+        "observed": true
+      },
+      {
+        "test": "updateCallbackRunsBeforeFailedCommit",
+        "observed": true
+      },
+      {
+        "test": "registryAcceptsAnAliasThatDisagreesWithMachineIdentity",
+        "observed": true
+      },
+      {
+        "test": "exhaustedCapacityStillExecutesEntryBeforeRejectingCreate",
+        "observed": true
+      },
+      {
+        "test": "finalStateTimeoutIsAcceptedButClearedOnEntry",
+        "observed": true
+      },
+      {
+        "test": "explicitUnknownBeanReferenceFallsBackToSoleHandler",
+        "observed": true
+      }
+    ]
+  }
+}

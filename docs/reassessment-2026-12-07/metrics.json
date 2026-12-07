@@ -1,0 +1,153 @@
+{
+  "author": "zshuo336@gmail.com",
+  "baseline": "8c38f67cae279479e76b47f71c9e0441cfca55a7",
+  "modules": {
+    "merak-fsm-core": {
+      "main": {
+        "java_files": 42,
+        "physical_lines": 3572
+      },
+      "test": {
+        "java_files": 19,
+        "physical_lines": 8389
+      },
+      "tests": {
+        "tests": 473,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "coverage": {
+        "BRANCH": {
+          "covered": 619,
+          "missed": 158
+        },
+        "LINE": {
+          "covered": 1316,
+          "missed": 107
+        }
+      }
+    },
+    "merak-fsm-spring": {
+      "main": {
+        "java_files": 17,
+        "physical_lines": 738
+      },
+      "test": {
+        "java_files": 4,
+        "physical_lines": 1282
+      },
+      "tests": {
+        "tests": 64,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "coverage": {
+        "BRANCH": {
+          "covered": 86,
+          "missed": 22
+        },
+        "LINE": {
+          "covered": 227,
+          "missed": 12
+        }
+      }
+    },
+    "examples/core": {
+      "main": {
+        "java_files": 1,
+        "physical_lines": 114
+      },
+      "test": {
+        "java_files": 1,
+        "physical_lines": 46
+      },
+      "tests": {
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "coverage": {
+        "BRANCH": {
+          "covered": 1,
+          "missed": 5
+        },
+        "LINE": {
+          "covered": 47,
+          "missed": 16
+        }
+      }
+    },
+    "examples/spring": {
+      "main": {
+        "java_files": 4,
+        "physical_lines": 151
+      },
+      "test": {
+        "java_files": 1,
+        "physical_lines": 65
+      },
+      "tests": {
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "coverage": {
+        "BRANCH": {
+          "covered": 6,
+          "missed": 3
+        },
+        "LINE": {
+          "covered": 19,
+          "missed": 26
+        }
+      }
+    }
+  },
+  "largest_production_files": [
+    {
+      "file": "merak-fsm-core/src/main/java/merak/fsm/core/StateMachineEngine.java",
+      "physical_lines": 600
+    },
+    {
+      "file": "merak-fsm-core/src/main/java/merak/fsm/core/StateMachineBuilder.java",
+      "physical_lines": 363
+    },
+    {
+      "file": "merak-fsm-core/src/main/java/merak/fsm/condition/RuleConditionEvaluator.java",
+      "physical_lines": 259
+    },
+    {
+      "file": "merak-fsm-spring/src/main/java/merak/fsm/spring/registry/FSMAnnotationScanner.java",
+      "physical_lines": 253
+    },
+    {
+      "file": "merak-fsm-core/src/main/java/merak/fsm/definition/DefinitionSnapshots.java",
+      "physical_lines": 189
+    },
+    {
+      "file": "merak-fsm-core/src/main/java/merak/fsm/core/TransitionResult.java",
+      "physical_lines": 168
+    },
+    {
+      "file": "merak-fsm-core/src/main/java/merak/fsm/core/StateMachineInstance.java",
+      "physical_lines": 166
+    },
+    {
+      "file": "merak-fsm-spring/src/main/java/merak/fsm/spring/registry/FSMEngineFactory.java",
+      "physical_lines": 127
+    },
+    {
+      "file": "merak-fsm-core/src/main/java/merak/fsm/router/TransitionRouter.java",
+      "physical_lines": 122
+    },
+    {
+      "file": "merak-fsm-core/src/main/java/merak/fsm/action/ActionExecutor.java",
+      "physical_lines": 121
+    }
+  ],
+  "methodology": "Physical source lines including comments/blank lines; test counts from Surefire XML; no inferred complexity or performance claims."
+}
