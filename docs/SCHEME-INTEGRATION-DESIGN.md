@@ -3,7 +3,9 @@
 - **所属仓库**：`parrot-forest/merak-fsm`（作者：`zshuo336`）
 - **目标版本**：Merak FSM `1.0.0-SNAPSHOT`（Java 17）× `parrot-scheme-jvm` `0.2.8`（Java 11+）
 - **核心前提**：**零侵入 `parrot-scheme-jvm`** 与 **零侵入 `merak-fsm-core`**——所有集成代码收敛在新增可选模块 `merak-fsm-scheme` 中。
-- **延伸阅读**：与 Parrot 多语言联邦（Rust / JVM / Scheme / Merak / Merak-FSM / Erlang / Python 七方互操作）及 `merak-fsm-parrot` 组件接入方案见 `merak/docs/PARROT-POLYGLOT-INTEGRATION-DESIGN.md`。
+- **延伸阅读**：
+  - 与 Parrot 多语言联邦（Rust / JVM / Scheme / Merak / Merak-FSM / Erlang / Python 七方互操作）及 `merak-fsm-parrot` 组件接入方案见 `merak/docs/PARROT-POLYGLOT-INTEGRATION-DESIGN.md`。
+  - 语言与 VM 级 L0–L3 分级安全、`EngineSecurityPolicy`（字节码指令/原语白名单）与 S-Expr 1.0 规范见 `parrot-scheme-jvm/docs/ENGINE-SECURITY-AND-DATA-PROTOCOL.md`；应用层配置 DSL、Wire `+datum` 双协议与 `/user/merak-eval` 组件见 `merak/docs/SCHEME-DATA-AND-CONFIG-DESIGN.md`。
 
 ---
 

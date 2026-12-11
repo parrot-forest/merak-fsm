@@ -14,11 +14,18 @@ import merak.fsm.exception.FSMException;
 import merak.fsm.exception.InstanceNotFoundException;
 import merak.fsm.exception.StateNotFoundException;
 import merak.fsm.scheme.FsmEngineRegistry;
+import merak.fsm.scheme.FsmSchemeCodec;
+import parrot.lang.scheme.EngineSecurityPolicy;
+import parrot.lang.scheme.Printer;
+import parrot.lang.scheme.Reader;
+import parrot.lang.scheme.Value;
 
 /**
- * Wire 1.0 JSON codec & dispatcher for {@code bin:merak.fsm.*#v1} messages.
+ * Wire 1.0 dual-protocol codec & dispatcher for {@code bin:merak.fsm.*#v1} (JSON) and
+ * {@code bin:merak.fsm.*#v1+datum} (L0 S-Expression Datum) messages.
  */
 public final class FsmWireCodec {
+  public static final String DATUM_SUFFIX = "+datum";
   public static final String TYPE_CREATE = "bin:merak.fsm.Create#v1";
   public static final String TYPE_FIRE = "bin:merak.fsm.Fire#v1";
   public static final String TYPE_GET = "bin:merak.fsm.Get#v1";
@@ -80,14 +87,16 @@ public final class FsmWireCodec {
       throw new WireErrorException(
           CODE_BAD_REQUEST, "merak.bad-request", false, "Payload missing or exceeds 1 MiB Wire budget");
     }
-    JsonNode root = parseJson(payload);
+    boolean isDatum = typeKey != null && typeKey.endsWith(DATUM_SUFFIX);
+    String baseTypeKey = isDatum ? typeKey.substring(0, typeKey.length() - DATUM_SUFFIX.length()) : typeKey;
+    JsonNode root = isDatum ? parseDatumAsJson(baseTypeKey, payload) : parseJson(payload);
     String correlationId = textOrNull(root, "correlationId");
     String replyTo = textOrNull(root, "replyTo");
     JsonNode body = (replyTo != null && root.has("request")) ? root.get("request") : root;
 
     try {
       WireReply inner =
-          switch (typeKey) {
+          switch (baseTypeKey) {
             case TYPE_CREATE -> handleCreate(registry, allowedMachines, body);
             case TYPE_FIRE -> handleFire(registry, allowedMachines, body);
             case TYPE_GET -> handleGet(registry, allowedMachines, body);
@@ -95,6 +104,13 @@ public final class FsmWireCodec {
             default -> throw new WireErrorException(
                 CODE_BAD_REQUEST, "merak.bad-request", false, "Unsupported FSM typeKey: " + typeKey);
           };
+      if (isDatum) {
+        return new WireReply(
+            inner.typeKey() + DATUM_SUFFIX,
+            encodeJsonBytesAsDatum(inner.payload()),
+            correlationId,
+            replyTo);
+      }
       return new WireReply(inner.typeKey(), inner.payload(), correlationId, replyTo);
     } catch (WireErrorException wire) {
       throw wire;
@@ -259,6 +275,38 @@ public final class FsmWireCodec {
       out.put("context", latest.getContext() == null ? Map.of() : latest.getContext());
     }
     return new WireReply(TYPE_TRANSITION, encodeJson(out), null, null);
+  }
+
+  private static JsonNode parseDatumAsJson(String name, byte[] bytes) {
+    try {
+      String text = new String(bytes, StandardCharsets.UTF_8);
+      Value datum = Reader.readDatum(name, text, EngineSecurityPolicy.dataOnly().resourceLimits());
+      Map<String, Object> map = FsmSchemeCodec.toMap(datum);
+      return MAPPER.valueToTree(map);
+    } catch (WireErrorException wire) {
+      throw wire;
+    } catch (Exception err) {
+      throw new WireErrorException(
+          CODE_BAD_REQUEST, "merak.bad-request", false, "Invalid Scheme datum: " + err.getMessage());
+    }
+  }
+
+  private static byte[] encodeJsonBytesAsDatum(byte[] jsonBytes) {
+    try {
+      @SuppressWarnings("unchecked")
+      Map<String, Object> map = MAPPER.readValue(jsonBytes, LinkedHashMap.class);
+      String rendered = Printer.render(FsmSchemeCodec.toScheme(map), false);
+      byte[] out = rendered.getBytes(StandardCharsets.UTF_8);
+      if (out.length > MAX_PAYLOAD_BYTES) {
+        throw new WireErrorException(
+            CODE_INTERNAL, "merak.payload-too-large", false, "Datum reply exceeds 1 MiB Wire budget");
+      }
+      return out;
+    } catch (WireErrorException wire) {
+      throw wire;
+    } catch (Exception err) {
+      throw new WireErrorException(CODE_INTERNAL, "fsm.encode", false, err.getMessage());
+    }
   }
 
   private static JsonNode parseJson(byte[] bytes) {

@@ -206,4 +206,71 @@ class FsmParrotComprehensiveTest {
       }
     }
   }
+
+  @Test
+  void wireDatumDualProtocolAndSexpComponentConfigWorkEndToEnd() throws Exception {
+    FsmEngineRegistry registry = new FsmEngineRegistry();
+    StateMachineEngine<S, Map<String, Object>> engine =
+        StateMachineBuilder.<S, Map<String, Object>>create("datum-m", S.class)
+            .state(S.A).initial().end()
+            .state(S.B).finalState().end()
+            .transition(S.A, S.B).event("go").always().end()
+            .build();
+    registry.registerEnumMachine("datum-m", S.class, engine);
+
+    // S-Expr component config with comment
+    String sexpCfg = ";; S-Expr whitelist config\n((allowedMachines . (\"datum-m\")))\n";
+    try (FsmBlockingExecutor exec = new FsmBlockingExecutor(2)) {
+      FsmEngineComponent spi = new FsmEngineComponent(registry, exec);
+      ComponentContext ctx = new ComponentContext(
+          "/user/fsm-datum", "1", Option.apply(sexpCfg.getBytes(StandardCharsets.UTF_8)), Option.empty());
+      ActorSystem<Object> sys = ActorSystem.create(spi.behavior(ctx), "fsm-datum-protocol-test");
+      try {
+        // Create using +datum
+        String createSexp = "((machineId . \"datum-m\") (instanceId . \"d-1\") (context . ((k . 42))))";
+        Object rCreate = AskPattern.ask(
+                sys,
+                (ActorRef<Object> replyTo) -> new BridgeActor.BridgeAsk(
+                    FsmWireCodec.TYPE_CREATE + FsmWireCodec.DATUM_SUFFIX,
+                    createSexp.getBytes(StandardCharsets.UTF_8),
+                    replyTo),
+                Duration.ofSeconds(3),
+                sys.scheduler())
+            .toCompletableFuture().get(5, TimeUnit.SECONDS);
+        BridgeActor.BridgeReplyOk okCreate = assertInstanceOf(BridgeActor.BridgeReplyOk.class, rCreate);
+        assertEquals(FsmWireCodec.TYPE_SNAPSHOT + FsmWireCodec.DATUM_SUFFIX, okCreate.typeKey());
+        String snapDatum = new String(okCreate.payload(), StandardCharsets.UTF_8);
+        assertTrue(snapDatum.contains("(state . \"A\")"));
+
+        // Fire using +datum
+        String fireSexp = "((machineId . \"datum-m\") (instanceId . \"d-1\") (eventId . \"e1\") (event . \"go\"))";
+        Object rFire = AskPattern.ask(
+                sys,
+                (ActorRef<Object> replyTo) -> new BridgeActor.BridgeAsk(
+                    FsmWireCodec.TYPE_FIRE + FsmWireCodec.DATUM_SUFFIX,
+                    fireSexp.getBytes(StandardCharsets.UTF_8),
+                    replyTo),
+                Duration.ofSeconds(3),
+                sys.scheduler())
+            .toCompletableFuture().get(5, TimeUnit.SECONDS);
+        BridgeActor.BridgeReplyOk okFire = assertInstanceOf(BridgeActor.BridgeReplyOk.class, rFire);
+        assertEquals(FsmWireCodec.TYPE_TRANSITION + FsmWireCodec.DATUM_SUFFIX, okFire.typeKey());
+        assertTrue(new String(okFire.payload(), StandardCharsets.UTF_8).contains("(toState . \"B\")"));
+
+        // Whitelist enforced from S-Expr config
+        Object rForbidden = AskPattern.ask(
+                sys,
+                (ActorRef<Object> replyTo) -> new BridgeActor.BridgeAsk(
+                    FsmWireCodec.TYPE_GET + FsmWireCodec.DATUM_SUFFIX,
+                    "((machineId . \"other\") (instanceId . \"x\"))".getBytes(StandardCharsets.UTF_8),
+                    replyTo),
+                Duration.ofSeconds(3),
+                sys.scheduler())
+            .toCompletableFuture().get(5, TimeUnit.SECONDS);
+        assertEquals(FsmWireCodec.CODE_FORBIDDEN, assertInstanceOf(BridgeActor.BridgeReplyErr.class, rForbidden).code());
+      } finally {
+        sys.terminate();
+      }
+    }
+  }
 }

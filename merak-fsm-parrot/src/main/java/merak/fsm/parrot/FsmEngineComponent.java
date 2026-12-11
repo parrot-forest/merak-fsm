@@ -9,6 +9,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import merak.fsm.scheme.FsmEngineRegistry;
+import merak.fsm.scheme.FsmSchemeCodec;
+import parrot.lang.scheme.EngineSecurityPolicy;
+import parrot.lang.scheme.Reader;
 import parrot.lang.scheme.akka.SchemeMessage;
 import parrot.lang.scheme.akka.SchemeParrotPort;
 import parrot.lang.scheme.akka.TraceParent;
@@ -109,6 +112,18 @@ public final class FsmEngineComponent implements ComponentSpi {
   private static Set<String> parseAllowedMachines(byte[] configBytes) {
     if (configBytes == null || configBytes.length == 0) return Set.of();
     try {
+      String text = new String(configBytes, java.nio.charset.StandardCharsets.UTF_8).trim();
+      if (text.startsWith("(") || text.startsWith(";")) {
+        var datum = Reader.readDatum("fsm-config.sexp", text, EngineSecurityPolicy.dataOnly().resourceLimits());
+        var map = FsmSchemeCodec.toMap(datum);
+        Object allowed = map.get("allowedMachines");
+        if (allowed instanceof java.util.List<?> list) {
+          Set<String> set = new LinkedHashSet<>();
+          for (Object item : list) if (item != null) set.add(String.valueOf(item));
+          return Set.copyOf(set);
+        }
+        return Set.of();
+      }
       JsonNode root = MAPPER.readTree(configBytes);
       JsonNode allowed = root.get("allowedMachines");
       if (allowed == null || !allowed.isArray()) return Set.of();
