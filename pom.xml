@@ -29,6 +29,8 @@
     <modules>
         <module>merak-fsm-core</module>
         <module>merak-fsm-spring</module>
+        <module>merak-fsm-scheme</module>
+        <module>merak-fsm-parrot</module>
         <module>examples/core</module>
         <module>examples/spring</module>
     </modules>
