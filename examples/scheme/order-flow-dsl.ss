@@ -7,9 +7,9 @@
 (define (make-audit-action tag)
   `((type . "scheme-ast")
     (ast . ((import (rnrs base) (rnrs lists))
-            (define (execute-action ctx)
+            (define (execute-action action-meta ctx)
               (list (cons 'stage ,tag)
-                    (cons 'event (cdr (assq 'event ctx)))))))))
+                    (cons 'action-id (cdr (assq 'action-id action-meta)))))))))
 
 (define (make-step from to ev tag)
   `((from . ,from)
@@ -17,10 +17,9 @@
     (event . ,ev)
     (action . ,(make-audit-action tag))))
 
-`((name . "approval-pipeline")
-  (initial . "DRAFT")
-  (states . ("DRAFT" "REVIEWED" "APPROVED" "PUBLISHED"))
+`((id . "approval-pipeline")
+  (states . ((DRAFT . initial) (REVIEWED . normal) (APPROVED . normal) (PUBLISHED . final)))
   (transitions . ,(list
-                    (make-step "DRAFT"    "REVIEWED"  "SUBMIT"  "submitted")
-                    (make-step "REVIEWED" "APPROVED"  "APPROVE" "approved")
-                    (make-step "APPROVED" "PUBLISHED" "PUBLISH" "published"))))
+                    (make-step 'DRAFT    'REVIEWED  "SUBMIT"  "submitted")
+                    (make-step 'REVIEWED 'APPROVED  "APPROVE" "approved")
+                    (make-step 'APPROVED 'PUBLISHED "PUBLISH" "published"))))
