@@ -41,6 +41,9 @@ public class FSMEngineFactory implements SmartInitializingSingleton {
   @Autowired(required = false)
   private Clock clock = Clock.systemUTC();
 
+  @Autowired(required = false)
+  private ExecutionListener<?> executionListener;
+
   public FSMEngineFactory(StateMachineRegistry registry, FSMAnnotationScanner scanner) {
     this.registry = registry;
     this.scanner = scanner;
@@ -100,6 +103,16 @@ public class FSMEngineFactory implements SmartInitializingSingleton {
                 : persistenceProvider != null
                     ? (PersistenceProvider<S, C>) persistenceProvider
                     : new InMemoryPersistence<>(adapter, properties.getMaxInstances());
+    Class<?> storedState =
+        ResolvableType.forInstance(storage)
+            .as(PersistenceProvider.class)
+            .getGeneric(0)
+            .resolve(Object.class);
+    if (storedState != Object.class
+        && definition.getStateClass() != null
+        && !storedState.isAssignableFrom(definition.getStateClass()))
+      throw new IllegalArgumentException(
+          "Storage state type mismatch for " + definition.getMachineId());
     Class<?> storedContext =
         ResolvableType.forInstance(storage)
             .as(PersistenceProvider.class)
@@ -108,6 +121,9 @@ public class FSMEngineFactory implements SmartInitializingSingleton {
     if (storedContext != Object.class && !storedContext.isAssignableFrom(contextType))
       throw new IllegalArgumentException(
           "Storage context type mismatch for " + definition.getMachineId());
+    if (executionListener != null) {
+      builder.executionListener((ExecutionListener<S>) executionListener);
+    }
     return builder.persistence(storage).build();
   }
 

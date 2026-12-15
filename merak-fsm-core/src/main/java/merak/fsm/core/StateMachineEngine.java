@@ -17,7 +17,7 @@ import merak.fsm.spi.*;
  * @author zshuo336@gmail.com
  */
 public class StateMachineEngine<S, C> {
-  private static final ThreadLocal<Boolean> EXECUTING = ThreadLocal.withInitial(() -> false);
+  private static final ThreadLocal<Set<String>> EXECUTING = ThreadLocal.withInitial(HashSet::new);
   private final StateMachineDefinition<S> definition;
   private final Map<S, StateDefinition<S>> states = new HashMap<>();
   private final String definitionVersion;
@@ -134,8 +134,15 @@ public class StateMachineEngine<S, C> {
           if (instance == null) return null;
           if (instance.getStatus() == InstanceStatus.PAUSED) {
             long revision = instance.getVersion();
+            Instant now = clock.instant();
+            if (instance.getDeadline() != null && instance.getPausedAt() != null) {
+              Duration pausedDuration = Duration.between(instance.getPausedAt(), now);
+              if (!pausedDuration.isNegative()) {
+                instance.setDeadline(instance.getDeadline().plus(pausedDuration));
+              }
+            }
             instance.setStatus(InstanceStatus.RUNNING);
-            instance.setResumedAt(clock.instant());
+            instance.setResumedAt(now);
             commit(instance, revision);
           }
           return snapshot(instance);
@@ -260,6 +267,19 @@ public class StateMachineEngine<S, C> {
         });
   }
 
+  /** Deletes an existing instance belonging to this state machine from persistence. */
+  public boolean delete(String id) {
+    requireId(id);
+    return exclusive(
+        id,
+        () -> {
+          var instance = load(id);
+          if (instance == null) return false;
+          persistence.delete(id);
+          return true;
+        });
+  }
+
   public StateMachineInstance<S, C> jumpTo(String id, S target, String reason) {
     return jump(id, target, reason, false);
   }
@@ -284,6 +304,8 @@ public class StateMachineEngine<S, C> {
           if (instance == null) throw new FSMException("Instance not found: " + id);
           if (instance.isTerminal() && !reopen)
             throw new FSMException("Terminal instance requires explicit reopen");
+          if (instance.getStatus() == InstanceStatus.PAUSED && !reopen)
+            throw new FSMException("Paused instance must be restored or reopened before jumpTo");
           long revision = instance.getVersion();
           if (reopen) {
             instance.setStatus(InstanceStatus.RUNNING);
@@ -490,17 +512,20 @@ public class StateMachineEngine<S, C> {
   }
 
   private <T> T exclusive(String id, java.util.function.Supplier<T> operation) {
-    if (EXECUTING.get())
+    String scopeKey = System.identityHashCode(this) + ":" + id;
+    Set<String> active = EXECUTING.get();
+    if (active.contains(scopeKey))
       throw new FSMException(
-          "Nested mutating engine calls are not allowed; enqueue a follow-up event");
+          "Nested mutating engine calls on the same instance are not allowed; enqueue a follow-up event");
     return persistence.withInstanceLock(
         id,
         () -> {
-          EXECUTING.set(true);
+          active.add(scopeKey);
           try {
             return operation.get();
           } finally {
-            EXECUTING.remove();
+            active.remove(scopeKey);
+            if (active.isEmpty()) EXECUTING.remove();
           }
         });
   }

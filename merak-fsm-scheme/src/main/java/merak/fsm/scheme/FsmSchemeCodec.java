@@ -2,9 +2,12 @@ package merak.fsm.scheme;
 
 import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import merak.fsm.core.StateMachineInstance;
 import merak.fsm.core.TransitionResult;
@@ -18,10 +21,10 @@ public final class FsmSchemeCodec {
   private FsmSchemeCodec() {}
 
   public static Value toScheme(Object javaValue) {
-    return toScheme(javaValue, 0);
+    return toScheme(javaValue, 0, Collections.newSetFromMap(new IdentityHashMap<>()));
   }
 
-  private static Value toScheme(Object javaValue, int depth) {
+  private static Value toScheme(Object javaValue, int depth, Set<Object> visiting) {
     if (depth > MAX_DEPTH) {
       throw new IllegalArgumentException("Nested value exceeds maximum depth " + MAX_DEPTH);
     }
@@ -35,19 +38,33 @@ public final class FsmSchemeCodec {
     if (javaValue instanceof String s) return new Value.Str(s, false);
     if (javaValue instanceof byte[] bytes) return new Value.Bytes(bytes.clone(), false);
     if (javaValue instanceof Map<?, ?> map) {
-      List<Value> entries = new ArrayList<>(map.size());
-      for (Map.Entry<?, ?> entry : map.entrySet()) {
-        String key = String.valueOf(entry.getKey());
-        entries.add(new Value.Pair(new Value.Sym(key), toScheme(entry.getValue(), depth + 1), false));
+      if (!visiting.add(map)) {
+        throw new IllegalArgumentException("Cyclic Map detected during Scheme encoding");
       }
-      return Value.list(entries, false);
+      try {
+        List<Value> entries = new ArrayList<>(map.size());
+        for (Map.Entry<?, ?> entry : map.entrySet()) {
+          String key = String.valueOf(entry.getKey());
+          entries.add(new Value.Pair(new Value.Sym(key), toScheme(entry.getValue(), depth + 1, visiting), false));
+        }
+        return Value.list(entries, false);
+      } finally {
+        visiting.remove(map);
+      }
     }
     if (javaValue instanceof Iterable<?> iterable) {
-      List<Value> items = new ArrayList<>();
-      for (Object item : iterable) {
-        items.add(toScheme(item, depth + 1));
+      if (!visiting.add(iterable)) {
+        throw new IllegalArgumentException("Cyclic Iterable detected during Scheme encoding");
       }
-      return Value.list(items, false);
+      try {
+        List<Value> items = new ArrayList<>();
+        for (Object item : iterable) {
+          items.add(toScheme(item, depth + 1, visiting));
+        }
+        return Value.list(items, false);
+      } finally {
+        visiting.remove(iterable);
+      }
     }
     return new Value.Str(String.valueOf(javaValue), false);
   }

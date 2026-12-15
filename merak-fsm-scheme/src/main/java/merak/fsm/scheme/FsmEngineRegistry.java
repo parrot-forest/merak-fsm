@@ -26,6 +26,15 @@ public final class FsmEngineRegistry {
     return SHARED;
   }
 
+  public ManagedMachine<String> registerStringMachine(
+      String machineId, StateMachineEngine<String, Map<String, Object>> engine) {
+    Map<String, String> byName = new LinkedHashMap<>();
+    for (var s : engine.getDefinition().getStates()) {
+      byName.put(s.getState(), s.getState());
+    }
+    return register(new ManagedMachine<>(machineId, engine, byName, byName));
+  }
+
   public <S extends Enum<S>> ManagedMachine<S> registerEnumMachine(
       String machineId, Class<S> stateClass, StateMachineEngine<S, Map<String, Object>> engine) {
     Map<String, S> byName = new LinkedHashMap<>();
@@ -117,6 +126,35 @@ public final class FsmEngineRegistry {
       }
       S expectedState = expectedStateName == null ? null : parseState(expectedStateName);
       return engine.handleTimeout(instanceId, expectedVersion, expectedState);
+    }
+
+    public TransitionResult<S> evaluate(
+        String instanceId, String eventId, Map<String, Object> payload) {
+      if (eventId != null && !eventId.isBlank()) {
+        return engine.evaluate(instanceId, eventId, payload == null ? Map.of() : payload);
+      }
+      return engine.evaluate(instanceId, payload == null ? Map.of() : payload);
+    }
+
+    public void pause(String instanceId) {
+      engine.pause(instanceId);
+    }
+
+    public StateMachineInstance<S, Map<String, Object>> restore(String instanceId) {
+      return engine.restore(instanceId);
+    }
+
+    public void cancel(String instanceId) {
+      engine.cancel(instanceId);
+    }
+
+    public StateMachineInstance<S, Map<String, Object>> jumpTo(
+        String instanceId, String targetStateName, String reason) {
+      return engine.jumpTo(instanceId, parseState(targetStateName), reason);
+    }
+
+    public boolean delete(String instanceId) {
+      return engine.delete(instanceId);
     }
 
     public StateMachineInstance<S, Map<String, Object>> reopen(

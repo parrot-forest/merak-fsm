@@ -150,19 +150,37 @@ public class FSMAnnotationScanner implements BeanPostProcessor {
       }
     }
 
-    // Handle timeout
+    // Handle timeout (fail-fast on invalid negative or half-configured timeouts)
     Duration timeout = null;
     Object timeoutTarget = null;
+    if (stateAnnotation.timeoutMs() < 0) {
+      throw new IllegalArgumentException(
+          "timeoutMs cannot be negative on state " + stateAnnotation.value());
+    }
     if (stateAnnotation.timeoutMs() > 0) {
       timeout = Duration.ofMillis(stateAnnotation.timeoutMs());
-      if (!stateAnnotation.timeoutTarget().isEmpty()) {
-        timeoutTarget = Enum.valueOf((Class) stateEnumClass, stateAnnotation.timeoutTarget());
+      if (stateAnnotation.timeoutTarget().isEmpty()) {
+        throw new IllegalArgumentException(
+            "timeoutTarget is required when timeoutMs > 0 on state " + stateAnnotation.value());
       }
+      timeoutTarget = Enum.valueOf((Class) stateEnumClass, stateAnnotation.timeoutTarget());
+    } else if (!stateAnnotation.timeoutTarget().isEmpty()) {
+      throw new IllegalArgumentException(
+          "timeoutMs > 0 is required when timeoutTarget is set on state "
+              + stateAnnotation.value());
     }
 
-    // Handle completion delay (only for FINAL states)
+    // Handle completion delay (only valid for FINAL states; fail-fast otherwise)
     Duration completionDelay = null;
-    if (stateAnnotation.completionDelayMs() > 0 && stateAnnotation.type() == StateType.FINAL) {
+    if (stateAnnotation.completionDelayMs() < 0) {
+      throw new IllegalArgumentException(
+          "completionDelayMs cannot be negative on state " + stateAnnotation.value());
+    }
+    if (stateAnnotation.completionDelayMs() > 0) {
+      if (stateAnnotation.type() != StateType.FINAL) {
+        throw new IllegalArgumentException(
+            "completionDelayMs requires StateType.FINAL on state " + stateAnnotation.value());
+      }
       completionDelay = Duration.ofMillis(stateAnnotation.completionDelayMs());
     }
 

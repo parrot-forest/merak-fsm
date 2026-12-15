@@ -35,6 +35,18 @@ class ExampleFilesVerificationTest {
     Path dir = examplesDir();
     FsmEngineRegistry registry = new FsmEngineRegistry();
     SchemeScriptRegistry scripts = new SchemeScriptRegistry();
+    scripts.register(
+        "order-pay-audit",
+        "(import (rnrs base) (rnrs lists))\n"
+            + "(define (execute-action action-meta ctx)\n"
+            + "  (let ((amount (cdr (assq 'amount ctx))))\n"
+            + "    `((ok . #t) (context-updates . ((paid-amount . ,amount) (audit . \"order-paid\")))\n"
+            + "      (outputs . (\"order-paid\")))))");
+    scripts.register(
+        "order-ship-audit",
+        "(import (rnrs base))\n"
+            + "(define (execute-action action-meta ctx)\n"
+            + "  '((ok . #t) (context-updates . ((shipped . #t))) (outputs . (\"order-shipped\"))))");
 
     try (SchemeFsmRuntime runtime = new SchemeFsmRuntime()) {
       // 1) L0 DATA_ONLY: examples/scheme/order-flow.sexp

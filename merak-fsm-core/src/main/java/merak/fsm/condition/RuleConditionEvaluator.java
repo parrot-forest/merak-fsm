@@ -216,8 +216,12 @@ public class RuleConditionEvaluator<C> implements ConditionEvaluator<C> {
         equal = number(actual).compareTo(number(expected)) == 0;
       else if (actual instanceof Boolean && expected instanceof String)
         equal = actual.toString().equals(expected);
+      else if (actual instanceof String && expected instanceof Boolean)
+        equal = expected.toString().equals(actual);
       else if (actual instanceof Enum<?> value && expected instanceof String)
         equal = value.name().equals(expected);
+      else if (actual instanceof String && expected instanceof Enum<?> value)
+        equal = value.name().equals(actual);
       else equal = Objects.equals(actual, expected);
       return "==".equals(operator) ? equal : !equal;
     }
@@ -246,14 +250,38 @@ public class RuleConditionEvaluator<C> implements ConditionEvaluator<C> {
         value = map.get(field);
         continue;
       }
-      try {
-        var member = value.getClass().getField(field);
-        if (Modifier.isStatic(member.getModifiers())) return null;
-        value = member.get(value);
-      } catch (ReflectiveOperationException ex) {
-        return null;
-      }
+      value = readProperty(value, field);
     }
     return value;
+  }
+
+  private static Object readProperty(Object target, String field) {
+    Class<?> cls = target.getClass();
+    // 1. Public non-static field
+    try {
+      var member = cls.getField(field);
+      if (!Modifier.isStatic(member.getModifiers())) {
+        return member.get(target);
+      }
+    } catch (ReflectiveOperationException ignored) {
+    }
+    // 2. Java record accessor (field()) or JavaBean getter (getField() / isField())
+    String cap = Character.toUpperCase(field.charAt(0)) + field.substring(1);
+    for (String candidate : List.of(field, "get" + cap, "is" + cap)) {
+      try {
+        var method = cls.getMethod(candidate);
+        if (method.getParameterCount() == 0
+            && Modifier.isPublic(method.getModifiers())
+            && !Modifier.isStatic(method.getModifiers())
+            && method.getDeclaringClass() != Object.class) {
+          if (!method.canAccess(target)) {
+            method.trySetAccessible();
+          }
+          return method.invoke(target);
+        }
+      } catch (ReflectiveOperationException ignored) {
+      }
+    }
+    return null;
   }
 }

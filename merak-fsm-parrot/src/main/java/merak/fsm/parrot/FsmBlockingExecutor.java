@@ -1,16 +1,20 @@
 package merak.fsm.parrot;
 
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
 /**
- * Dedicated bounded executor for synchronous {@code StateMachineEngine} calls so Akka actor threads
- * are never blocked and {@code parrotDrain()} can wait cleanly for in-flight transitions.
+ * Dedicated bounded executor (bounded thread count + bounded backpressure queue) for synchronous
+ * {@code StateMachineEngine} calls so Akka actor threads are never blocked and {@code parrotDrain()}
+ * can wait cleanly for in-flight transitions without affecting sibling components.
  */
 public final class FsmBlockingExecutor implements AutoCloseable {
+  public static final int DEFAULT_QUEUE_CAPACITY = 256;
   private static final FsmBlockingExecutor SHARED = new FsmBlockingExecutor(32);
 
   private final ExecutorService pool;
@@ -20,12 +24,28 @@ public final class FsmBlockingExecutor implements AutoCloseable {
   private CompletableFuture<Void> drainFuture;
 
   public FsmBlockingExecutor(int threads) {
+    this(threads, DEFAULT_QUEUE_CAPACITY);
+  }
+
+  public FsmBlockingExecutor(int threads, int queueCapacity) {
+    int n = Math.max(1, threads);
+    int cap = Math.max(1, queueCapacity);
     AtomicInteger seq = new AtomicInteger(1);
-    this.pool = Executors.newFixedThreadPool(Math.max(1, threads), r -> {
-      Thread t = new Thread(r, "merak-fsm-parrot-" + seq.getAndIncrement());
-      t.setDaemon(true);
-      return t;
-    });
+    ThreadPoolExecutor tpe =
+        new ThreadPoolExecutor(
+            n,
+            n,
+            30L,
+            TimeUnit.SECONDS,
+            new ArrayBlockingQueue<>(cap),
+            r -> {
+              Thread t = new Thread(r, "merak-fsm-parrot-" + seq.getAndIncrement());
+              t.setDaemon(true);
+              return t;
+            },
+            new ThreadPoolExecutor.AbortPolicy());
+    tpe.allowCoreThreadTimeOut(true);
+    this.pool = tpe;
   }
 
   public static FsmBlockingExecutor shared() {
@@ -42,15 +62,16 @@ public final class FsmBlockingExecutor implements AutoCloseable {
     }
     CompletableFuture<T> result = new CompletableFuture<>();
     try {
-      pool.execute(() -> {
-        try {
-          result.complete(task.get());
-        } catch (Throwable err) {
-          result.completeExceptionally(err);
-        } finally {
-          onTaskComplete();
-        }
-      });
+      pool.execute(
+          () -> {
+            try {
+              result.complete(task.get());
+            } catch (Throwable err) {
+              result.completeExceptionally(err);
+            } finally {
+              onTaskComplete();
+            }
+          });
     } catch (Throwable reject) {
       onTaskComplete();
       result.completeExceptionally(reject);

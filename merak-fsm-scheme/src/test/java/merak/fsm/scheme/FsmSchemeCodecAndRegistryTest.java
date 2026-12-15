@@ -82,12 +82,21 @@ class FsmSchemeCodecAndRegistryTest {
     assertEquals("my-act", registry.resolve("my-act").id());
     assertEquals("my-act", registry.resolve("scheme.my-act").id());
     assertEquals("my-act", registry.resolve("scheme:my-act").id());
-    assertEquals("inline", registry.resolve("scheme:(import (rnrs))").id());
-    assertEquals("inline", registry.resolve("(import (rnrs))").id());
 
+    // Secure default: inline execution and arbitrary filesystem reads are denied!
+    assertThrows(IllegalArgumentException.class, () -> registry.resolve("scheme:(import (rnrs))"));
+    assertThrows(IllegalArgumentException.class, () -> registry.resolve("(import (rnrs))"));
     Path file = tempDir.resolve("file-act.ss");
     Files.writeString(file, "(import (rnrs)) (define (execute-action m c) #t)", StandardCharsets.UTF_8);
+    assertThrows(IllegalArgumentException.class, () -> registry.resolve(file.toString()));
+
+    // Explicit opt-in enables inline & confined directory resolution (still rejecting escapes)
+    registry.allowInlineScripts(true);
+    registry.allowScriptDirectory(tempDir);
+    assertEquals("inline", registry.resolve("scheme:(import (rnrs))").id());
+    assertEquals("inline", registry.resolve("(import (rnrs))").id());
     assertEquals(file.toString(), registry.resolve(file.toString()).id());
+    assertThrows(IllegalArgumentException.class, () -> registry.resolve("../escape.ss"));
 
     registry.registerFile("from-file", file);
     assertNotNull(registry.resolve("from-file"));

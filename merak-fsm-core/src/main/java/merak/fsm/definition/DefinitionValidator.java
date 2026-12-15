@@ -18,7 +18,9 @@ public final class DefinitionValidator {
         definition.getMachineId() != null && !definition.getMachineId().isBlank(),
         "machineId is required");
     require(definition.getStateClass() != null, "stateClass is required");
-    require(definition.getStateClass().isEnum(), "State values must be enum constants");
+    require(
+        definition.getStateClass().isEnum() || definition.getStateClass() == String.class,
+        "State values must be enum constants or non-blank strings");
     require(
         definition.getStates() != null && !definition.getStates().isEmpty(),
         "At least one state is required");
@@ -28,6 +30,9 @@ public final class DefinitionValidator {
     for (var state : definition.getStates()) {
       require(state != null && state.getState() != null, "Null state");
       require(definition.getStateClass().isInstance(state.getState()), "State type mismatch");
+      if (state.getState() instanceof String strState) {
+        require(!strState.isBlank(), "String state name cannot be blank");
+      }
       require(states.add(state.getState()), "Duplicate state: " + state.getState());
       require(state.getType() != null, "State type is required");
       if (state.getType() == StateType.INITIAL) {

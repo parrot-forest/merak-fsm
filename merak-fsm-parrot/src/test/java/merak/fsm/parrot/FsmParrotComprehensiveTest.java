@@ -173,9 +173,12 @@ class FsmParrotComprehensiveTest {
 
     try (FsmBlockingExecutor exec = new FsmBlockingExecutor(2)) {
       FsmEngineComponent spi = new FsmEngineComponent(registry, exec);
-      // Malformed config JSON safely falls back to empty whitelist
-      ComponentContext ctx = new ComponentContext(
-          "/user/fsm", "1", Option.apply("{bad".getBytes(StandardCharsets.UTF_8)), Option.apply(port));
+      // Malformed config JSON must fail closed (never silently fall back to unrestricted!)
+      assertThrows(
+          IllegalArgumentException.class,
+          () -> spi.behavior(new ComponentContext(
+              "/user/fsm", "1", Option.apply("{bad".getBytes(StandardCharsets.UTF_8)), Option.apply(port))));
+      ComponentContext ctx = new ComponentContext("/user/fsm", "1", Option.empty(), Option.apply(port));
       ActorSystem<Object> sys = ActorSystem.create(spi.behavior(ctx), "fsm-tell-test");
       try {
         CausalTrace.Parent trace = new CausalTrace.Parent("0123456789abcdef0123456789abcdef", "0123456789abcdef");

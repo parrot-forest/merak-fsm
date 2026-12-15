@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import merak.fsm.core.StateMachineInstance;
 import merak.fsm.core.TransitionResult;
@@ -83,6 +84,18 @@ public final class FsmWireCodec {
       Set<String> allowedMachines,
       String typeKey,
       byte[] payload) {
+    Optional<Set<String>> opt =
+        (allowedMachines == null || allowedMachines.isEmpty())
+            ? Optional.empty()
+            : Optional.of(allowedMachines);
+    return dispatch(registry, opt, typeKey, payload);
+  }
+
+  public static WireReply dispatch(
+      FsmEngineRegistry registry,
+      Optional<Set<String>> allowedMachines,
+      String typeKey,
+      byte[] payload) {
     if (payload == null || payload.length > MAX_PAYLOAD_BYTES) {
       throw new WireErrorException(
           CODE_BAD_REQUEST, "merak.bad-request", false, "Payload missing or exceeds 1 MiB Wire budget");
@@ -139,19 +152,53 @@ public final class FsmWireCodec {
 
   public static byte[] wrapAsyncReply(String correlationId, String innerTypeKey, byte[] innerPayload) {
     try {
+      boolean isDatum = innerTypeKey != null && innerTypeKey.endsWith(DATUM_SUFFIX);
+      if (isDatum) {
+        String rawDatum = new String(innerPayload, StandardCharsets.UTF_8);
+        Value bodyVal = Reader.readDatum("async-reply", rawDatum, EngineSecurityPolicy.dataOnly().resourceLimits());
+        Map<String, Object> env = new LinkedHashMap<>();
+        env.put("correlationId", correlationId);
+        env.put("typeKey", innerTypeKey);
+        env.put("ok", true);
+        env.put("body", bodyVal);
+        String rendered = Printer.render(FsmSchemeCodec.toScheme(env), false);
+        byte[] out = rendered.getBytes(StandardCharsets.UTF_8);
+        if (out.length > MAX_PAYLOAD_BYTES) {
+          throw new WireErrorException(
+              CODE_INTERNAL, "merak.payload-too-large", false, "Async datum reply exceeds 1 MiB Wire budget");
+        }
+        return out;
+      }
       Map<String, Object> env = new LinkedHashMap<>();
       env.put("correlationId", correlationId);
       env.put("typeKey", innerTypeKey);
       env.put("ok", true);
       env.put("body", MAPPER.readTree(innerPayload));
       return encodeJson(env);
+    } catch (WireErrorException wire) {
+      throw wire;
     } catch (Exception err) {
       throw new IllegalStateException("Failed to wrap async reply", err);
     }
   }
 
   public static byte[] wrapAsyncError(String correlationId, WireErrorException error) {
+    return wrapAsyncError(correlationId, error, false);
+  }
+
+  public static byte[] wrapAsyncError(String correlationId, WireErrorException error, boolean isDatum) {
     try {
+      if (isDatum) {
+        Map<String, Object> errMap = new LinkedHashMap<>();
+        errMap.put("code", error.code());
+        errMap.put("message", error.getMessage() == null ? "error" : error.getMessage());
+        Map<String, Object> env = new LinkedHashMap<>();
+        env.put("correlationId", correlationId);
+        env.put("ok", false);
+        env.put("code", error.code());
+        env.put("error", errMap);
+        return Printer.render(FsmSchemeCodec.toScheme(env), false).getBytes(StandardCharsets.UTF_8);
+      }
       Map<String, Object> env = new LinkedHashMap<>();
       env.put("correlationId", correlationId);
       env.put("ok", false);
@@ -163,8 +210,29 @@ public final class FsmWireCodec {
     }
   }
 
+  public record AsyncMeta(String correlationId, String replyTo, boolean isDatum) {}
+
+  public static Optional<AsyncMeta> peekAsyncMeta(String typeKey, byte[] payload) {
+    if (payload == null || payload.length == 0 || payload.length > MAX_PAYLOAD_BYTES) {
+      return Optional.empty();
+    }
+    try {
+      boolean isDatum = typeKey != null && typeKey.endsWith(DATUM_SUFFIX);
+      String baseTypeKey = isDatum ? typeKey.substring(0, typeKey.length() - DATUM_SUFFIX.length()) : typeKey;
+      JsonNode root = isDatum ? parseDatumAsJson(baseTypeKey, payload) : parseJson(payload);
+      String correlationId = textOrNull(root, "correlationId");
+      String replyTo = textOrNull(root, "replyTo");
+      if (correlationId != null && replyTo != null) {
+        return Optional.of(new AsyncMeta(correlationId, replyTo, isDatum));
+      }
+      return Optional.empty();
+    } catch (Exception ignored) {
+      return Optional.empty();
+    }
+  }
+
   private static WireReply handleCreate(
-      FsmEngineRegistry registry, Set<String> allowedMachines, JsonNode body) {
+      FsmEngineRegistry registry, Optional<Set<String>> allowedMachines, JsonNode body) {
     String machineId = requireText(body, "machineId");
     String instanceId = requireText(body, "instanceId");
     Map<String, Object> ctx = toMap(body.get("context"));
@@ -173,7 +241,7 @@ public final class FsmWireCodec {
   }
 
   private static WireReply handleFire(
-      FsmEngineRegistry registry, Set<String> allowedMachines, JsonNode body) {
+      FsmEngineRegistry registry, Optional<Set<String>> allowedMachines, JsonNode body) {
     String machineId = requireText(body, "machineId");
     String instanceId = requireText(body, "instanceId");
     String eventId = textOrNull(body, "eventId");
@@ -195,7 +263,7 @@ public final class FsmWireCodec {
   }
 
   private static WireReply handleGet(
-      FsmEngineRegistry registry, Set<String> allowedMachines, JsonNode body) {
+      FsmEngineRegistry registry, Optional<Set<String>> allowedMachines, JsonNode body) {
     String machineId = requireText(body, "machineId");
     String instanceId = requireText(body, "instanceId");
     FsmEngineRegistry.ManagedMachine<?> machine = resolveMachine(registry, allowedMachines, machineId);
@@ -213,7 +281,7 @@ public final class FsmWireCodec {
   }
 
   private static WireReply handleTimeout(
-      FsmEngineRegistry registry, Set<String> allowedMachines, JsonNode body) {
+      FsmEngineRegistry registry, Optional<Set<String>> allowedMachines, JsonNode body) {
     String machineId = requireText(body, "machineId");
     String instanceId = requireText(body, "instanceId");
     Long expectedVersion = body.hasNonNull("expectedVersion") ? body.get("expectedVersion").asLong() : null;
@@ -233,8 +301,8 @@ public final class FsmWireCodec {
   }
 
   private static FsmEngineRegistry.ManagedMachine<?> resolveMachine(
-      FsmEngineRegistry registry, Set<String> allowedMachines, String machineId) {
-    if (allowedMachines != null && !allowedMachines.isEmpty() && !allowedMachines.contains(machineId)) {
+      FsmEngineRegistry registry, Optional<Set<String>> allowedMachines, String machineId) {
+    if (allowedMachines != null && allowedMachines.isPresent() && !allowedMachines.get().contains(machineId)) {
       throw new WireErrorException(
           CODE_FORBIDDEN, "merak.forbidden", false, "Machine not permitted: " + machineId);
     }
