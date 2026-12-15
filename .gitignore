@@ -1,5 +1,9 @@
 target/
 .idea/
+.vscode/
+.bloop/
+.metals/
+.bsp/
 *.iml
 .DS_Store
 .classpath
