@@ -1,52 +1,58 @@
-# Merak FSM
+<h1 align="center">Merak FSM</h1>
 
-Java 17 的应用内同步有限状态机库，提供平面状态图、条件/事件路由、生命周期动作、受控 AUTO、版本快照和可选 Spring Boot 集成。
+<p align="center">
+  <strong>确定性、可审计的 Java 17 有限状态机引擎，支持 Spring Boot、R6RS Scheme 与 Parrot 多语言联邦</strong>
+</p>
 
-作者及联系邮箱：zshuo336@gmail.com。许可证：[Apache-2.0](LICENSE)。
+<p align="center">
+  <a href="https://central.sonatype.com/artifact/io.github.parrot-forest/merak-fsm-core"><img src="https://img.shields.io/maven-central/v/io.github.parrot-forest/merak-fsm-core?label=Maven%20Central&color=blue" alt="Maven Central" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-green.svg" alt="License: Apache-2.0" /></a>
+  <img src="https://img.shields.io/badge/Java-17%2B-orange.svg" alt="Java 17+" />
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-1.0.0-informational.svg" alt="Version 1.0.0" /></a>
+</p>
 
-## 模块
+---
 
-| 模块 | Maven 坐标 | 作用 |
-| --- | --- | --- |
-| `merak-fsm-core` | `io.github.parrot-forest:merak-fsm-core` | 校验、执行、规则、上下文/存储 SPI 与内存实现 |
-| `merak-fsm-spring` | `io.github.parrot-forest:merak-fsm-spring` | 注解扫描、严格配置绑定、按机器装配 |
-| `merak-fsm-scheme` | `io.github.parrot-forest:merak-fsm-scheme` | Scheme (`parrot-scheme-jvm`) 双向集成、L0/L1 `SchemeFsmConfigLoader` 与 `scheme-ast` 内联动作/条件 |
-| `merak-fsm-parrot` | `io.github.parrot-forest:merak-fsm-parrot` | Parrot Wire 1.0 多语言联邦组件（`/user/merak-fsm`，支持 JSON 与 `+datum` 双协议） |
-| `examples/core` | `io.github.parrot-forest:merak-fsm-example-core` | 纯 Java 中立步骤示例 |
-| `examples/spring` | `io.github.parrot-forest:merak-fsm-example-spring` | Spring 中立步骤示例 |
-| `examples/scheme` | — | [Scheme L0 `.sexp` 与 L1 `.ss` 状态机配置示例](examples/scheme/README.md)（详见 [Scheme 集成设计](docs/SCHEME-INTEGRATION-DESIGN.md)） |
+## 简介
 
-版本：`1.0.0`。项目 Java 包均位于 `merak.fsm` 下。优化版本包含行为变更，升级前请阅读 [迁移说明](docs/MIGRATION.md)。
+**Merak FSM** 是 [Parrot Forest](https://github.com/parrot-forest) 生态下的轻量级 Java 17 同步有限状态机库，专注于**定义冻结、确定性执行、幂等事件去重与清晰的状态快照契约**。核心模块零外部框架依赖，并按需提供 Spring Boot 自动装配、R6RS Scheme 声明式配置与脚本化动作/守卫、以及 Parrot Wire 1.0 跨语言组件接入。
 
-## 构建与运行
+### 核心特性
 
-需要 JDK 17+。Maven Wrapper 固定 Maven 3.9.9，首次运行需要下载公开制品。先检查 `./mvnw -v` 实际使用的 Java；macOS 可在当前终端选择：
+- **构建期严格校验与定义隔离**：在引擎构建前校验初始状态、目标可达性、重复标识、规则表达式、`AUTO` 环路与处理器完整性；运行态定义与外部 DTO 完全隔离，路由按状态预索引并按优先级预排序。
+- **确定性生命周期与 Fail-Stop 语义**：支持状态级 `entry` / `exit` / `during` 动作与多动作转移；任意阶段失败或抛异常即刻中止后续阶段并标记 `FAILED`，返回完整阶段诊断、已完成动作、已产生输出与上下文变更。
+- **并发串行化、幂等去重与版本快照**：同一实例通过存储提供者串行执行并执行 CAS 版本检查；支持基于 `eventId` 的有界幂等去重窗口、终态保护与显式 `reopen` 恢复、有界 `AUTO` 微步推进。
+- **超时与完成延迟提示**：内置 `enteredAt` / `deadline` 超时状态推进（`handleTimeout` 附带版本与状态防过期校验）与可注入 `Clock` 的 `completionDelay` 提示，不隐式创建后台调度线程。
+- **Scheme 声明式构图与多语言联邦**：通过 `merak-fsm-scheme` 使用 L0 `.sexp` / L1 `.ss` 定义完整状态机并嵌入受限 Scheme 动作与守卫；通过 `merak-fsm-parrot` 将状态机暴露为 Parrot `/user/merak-fsm` 跨语言服务（JSON + `+datum` 双协议）。
 
-```bash
-export JAVA_HOME=$(/usr/libexec/java_home -v 17)
-./mvnw -s .mvn/public-settings.xml -Pquality verify
-./mvnw -s .mvn/public-settings.xml install
-./mvnw -s .mvn/public-settings.xml -pl examples/core exec:java
-./mvnw -s .mvn/public-settings.xml -pl examples/spring exec:java
-```
+---
 
-两个示例成功后显示 `DONE`。项目不依赖私有仓库、远程配置中心、外部数据库或模型服务。也可使用符合版本要求的本机 Maven。
+## 模块矩阵
 
-## 引入
+| 模块 | Maven 坐标 (`io.github.parrot-forest:*`) | 说明 |
+|---|---|---|
+| `merak-fsm-core` | `merak-fsm-core:1.0.0` | 核心校验、执行引擎、规则求值、共享定义编译器、`ContextAdapter` / `PersistenceProvider` SPI |
+| `merak-fsm-spring` | `merak-fsm-spring:1.0.0` | Spring Boot 注解扫描、严格 `fsm.*` 配置校验、按机器绑定持久化与上下文适配器 |
+| `merak-fsm-scheme` | `merak-fsm-scheme:1.0.0` | `parrot-scheme-jvm` 双向集成、完整 L0/L1 `SchemeFsmConfigLoader` 与内联 `scheme-ast` 动作/守卫 |
+| `merak-fsm-parrot` | `merak-fsm-parrot:1.0.0` | Parrot Wire 1.0 多语言联邦组件（`/user/merak-fsm`，支持 JSON 与 `+datum` 协商） |
+
+---
+
+## 快速开始
+
+### 引入 Maven 依赖
+
+纯 Java 项目引入 `merak-fsm-core`（Spring Boot 项目直接替换为 `merak-fsm-spring`）：
 
 ```xml
 <dependency>
-    <groupId>io.github.parrot-forest</groupId>
-    <artifactId>merak-fsm-core</artifactId>
-    <version>1.0.0</version>
+  <groupId>io.github.parrot-forest</groupId>
+  <artifactId>merak-fsm-core</artifactId>
+  <version>1.0.0</version>
 </dependency>
 ```
 
-Spring Boot 应用将 artifactId 换为 `merak-fsm-spring`，会传递引入核心库。
-
-## 最小用法
-
-以下代码放在应用的方法中：
+### 最小 Java 示例
 
 ```java
 import merak.fsm.core.StateMachineBuilder;
@@ -59,36 +65,14 @@ var engine = StateMachineBuilder.<Step, Map<String, Object>>create("steps", Step
         .state(Step.DONE).finalState().end()
         .transition(Step.READY, Step.DONE).event("finish").always().end()
         .build();
+
 engine.create("steps_001", Map.of());
 var result = engine.fire("steps_001", "event-001", "finish", Map.of());
 // result.isCompleted() == true
-// 同一 eventId 再次到达：isDuplicate() == true，不重复执行动作。
+// 重复投递同一 eventId："event-001" -> result.isDuplicate() == true，不重复执行动作
 ```
 
-状态值使用枚举。初始 Map 可以不可变，引擎会复制它。默认适配器复制 Map/List/Set 与标准不可变值；可合并更新的上下文应为 Map。自定义 POJO 使用 `ContextAdapter<C>` 明确复制和更新规则。
-
-## 执行保证
-
-- 定义在引擎构建前校验：初始状态、目标、重复标识、规则语法、AUTO 环和所需处理器。运行中的定义与外部 DTO 隔离，路由按状态预索引并预排序。
-- 动作返回失败或抛异常会停止后续阶段，实例标记 `FAILED`，返回阶段、原因、已完成动作、已产生输出和上下文更新。已经发生的外部副作用不会自动回滚。
-- 同一实例的完整操作通过存储提供者串行执行。内存实现使用固定数量的条带锁、原子创建和版本检查，返回独立快照。
-- 终态保持不变；普通跳转不能重开终态。`reopen(id, target, reason)` 是显式的恢复/管理操作，重复副作用风险由调用方处理。
-- AUTO 采用有预算的迭代推进，不进行无界递归。普通调用返回原始起点、最终状态及完整微步路径。
-- 输出从 `TransitionResult.getOutputs()`、创建/跳转返回实例的 `getOutputs()` 读取。持久化历史在 `instance.getOutputHistory()`，业务 Map 不保存运行时输出字段。
-- 提供 eventId 的调用保留最近的去重 ID；默认窗口 256 条，窗口之外不承诺去重。没有 eventId 的调用不能跨重试识别重复事件。
-- 历史、输出历史与内存实例数量有上限。达到实例容量后创建明确失败，应用可删除不再需要的终态实例。
-
-## 时间与可观测性
-
-状态超时保存为 `enteredAt` 与 `deadline`。`handleTimeout` 在截止时间前不会推进；可传入定时消息捕获的版本和状态，拒绝过期投递。默认没有后台调度线程，应用需自行调度和在快照变化后重新核对定时信号。
-
-`completionDelay` 返回 `outputAvailableAt` 可用时间提示，不阻塞调用线程，也不承诺消息送达。可通过 `Clock` 注入测试时间。
-
-`ExecutionListener` 接收提交后的不可变执行事件，可接入指标和追踪；观察时间不包含锁等待和快照加载，观察者应保持轻量。`contextUpdateCallback` 接收更新后的上下文副本。动作和观察者中应避免同步嵌套执行其他状态机变更；嵌套变更会被拒绝，应在操作完成后投递后续事件。
-
-## Spring 配置
-
-以下配置均实际影响内存默认装配或执行预算：
+### Spring Boot 配置示例
 
 ```yaml
 fsm:
@@ -100,12 +84,50 @@ fsm:
   max-instances: 10000
 ```
 
-未知配置会使启动失败。外部存储通过 `PersistenceProvider` Bean 注入，或用 `FSMPersistenceBinding` 按机器绑定独立存储；自定义 POJO 可用 `FSMContextBinding` 注册机器 ID、上下文类型和适配器。处理器/求值器可声明 `supportedMachineIds()`，相同类型的不同处理器通过 `handlerId`/引用解析，重复身份或歧义会在启动时失败。
+> 未知配置项会在启动阶段快速失败；外部持久化通过 `PersistenceProvider` 或 `FSMPersistenceBinding` 注入，自定义 POJO 上下文通过 `FSMContextBinding` 注册 `ContextAdapter<C>`。
 
-## 持久化和产品边界
+---
 
-默认内存实现不支持进程重启恢复。外部适配器必须实现原子快照读写、创建和 compare-and-set；**跨进程执行还必须覆盖整个操作的独占协调与 fencing**。默认接口锁仅保护共享同一个提供者对象的线程。模型指纹不一致的旧快照拒绝执行，需要显式迁移。
+## 执行边界与持久化约定
 
-本库不提供分布式事务、Outbox 服务、可靠任务重试、持久定时服务或完整 Statecharts/BPMN。模型接口也不自动连接 LLM；LLM、AGENT、FLOW、COMPOSITE 需提供处理器/求值器。标准 NOOP 可以直接使用。
+- **内存与外部存储**：默认内存实现使用固定条带锁与原子创建，不具备跨进程恢复能力；生产多实例部署须提供支持原子快照读写、CAS 与跨进程独占协调/Fencing 的 `PersistenceProvider`（详见 [持久化说明](docs/PERSISTENCE.md)）。
+- **可观测性**：通过 `ExecutionListener` 订阅提交后的不可变执行事件，禁止在动作或监听器中同步嵌套修改同一状态机实例。
+- **产品边界**：本库定位为确定性状态机内核，不内置分布式事务、Outbox 服务或后台定时调度线程；需要复杂 DAG / 长运行编排 / AI Agent 工作流时可与 [Merak](https://github.com/parrot-forest/merak) 协同使用。
 
-详细契约与扩展步骤见 [使用教程](docs/tutorial.md)、[持久化说明](docs/PERSISTENCE.md)、[优化与验证记录](docs/REMEDIATION.md)、[发布与维护](docs/RELEASING.md)。
+---
+
+## 文档与示例
+
+- **使用与扩展**：[使用教程](docs/tutorial.md) · [持久化说明](docs/PERSISTENCE.md) · [Scheme 集成设计](docs/SCHEME-INTEGRATION-DESIGN.md) · [迁移指南](docs/MIGRATION.md) · [发布说明](docs/RELEASING.md)
+- **可运行示例**：[`examples/core/`](examples/core)（纯 Java） · [`examples/spring/`](examples/spring)（Spring Boot） · [`examples/scheme/`](examples/scheme/README.md)（L0 `.sexp` / L1 `.ss` 状态机配置）
+
+---
+
+## 构建与测试
+
+需要 JDK 17+（内置 Maven Wrapper 3.9.9）：
+
+```sh
+./mvnw -Pquality verify
+./mvnw -pl examples/core exec:java
+./mvnw -pl examples/spring exec:java
+```
+
+---
+
+## Parrot Forest 生态
+
+| 项目 | 定位 |
+|---|---|
+| **[parrot](https://github.com/parrot-forest/parrot)** | 多引擎 Rust Actor 框架与 Wire 1.0 多语言联邦运行时 |
+| **[merak](https://github.com/parrot-forest/merak)** | 进程内与集群化的 Java 任务图、持久工作流与 AI Agent 运行时 |
+| **[merak-fsm](https://github.com/parrot-forest/merak-fsm)** | 确定性 Java 17 有限状态机库（含 Spring / Scheme / Parrot 适配）*（本仓库）* |
+| **[parrot-scheme-jvm](https://github.com/parrot-forest/parrot-scheme-jvm)** | 面向 JVM 的 R6RS Scheme 解释器、分层字节码沙箱与百万级 Actor 运行时 |
+| **[parrot-scheme-rust](https://github.com/parrot-forest/parrot-scheme-rust)** | 面向嵌入式的 `no_std + alloc` Rust R6RS Scheme 字节码虚拟机 |
+
+---
+
+## 更新日志与许可证
+
+- **更新日志**：详见 [CHANGELOG.md](CHANGELOG.md)。
+- **许可证**：基于 [Apache License 2.0](LICENSE) 开源。
