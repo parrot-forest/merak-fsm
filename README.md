@@ -8,15 +8,15 @@ Java 17 的应用内同步有限状态机库，提供平面状态图、条件/�
 
 | 模块 | Maven 坐标 | 作用 |
 | --- | --- | --- |
-| `merak-fsm-core` | `merak.fsm:merak-fsm-core` | 校验、执行、规则、上下文/存储 SPI 与内存实现 |
-| `merak-fsm-spring` | `merak.fsm:merak-fsm-spring` | 注解扫描、严格配置绑定、按机器装配 |
-| `merak-fsm-scheme` | `merak.fsm:merak-fsm-scheme` | Scheme (`parrot-scheme-jvm`) 双向集成、L0/L1 `SchemeFsmConfigLoader` 与 `scheme-ast` 内联动作/条件 |
-| `merak-fsm-parrot` | `merak.fsm:merak-fsm-parrot` | Parrot Wire 1.0 多语言联邦组件（`/user/merak-fsm`，支持 JSON 与 `+datum` 双协议） |
-| `examples/core` | `merak.fsm:merak-fsm-example-core` | 纯 Java 中立步骤示例 |
-| `examples/spring` | `merak.fsm:merak-fsm-example-spring` | Spring 中立步骤示例 |
+| `merak-fsm-core` | `io.github.parrot-forest:merak-fsm-core` | 校验、执行、规则、上下文/存储 SPI 与内存实现 |
+| `merak-fsm-spring` | `io.github.parrot-forest:merak-fsm-spring` | 注解扫描、严格配置绑定、按机器装配 |
+| `merak-fsm-scheme` | `io.github.parrot-forest:merak-fsm-scheme` | Scheme (`parrot-scheme-jvm`) 双向集成、L0/L1 `SchemeFsmConfigLoader` 与 `scheme-ast` 内联动作/条件 |
+| `merak-fsm-parrot` | `io.github.parrot-forest:merak-fsm-parrot` | Parrot Wire 1.0 多语言联邦组件（`/user/merak-fsm`，支持 JSON 与 `+datum` 双协议） |
+| `examples/core` | `io.github.parrot-forest:merak-fsm-example-core` | 纯 Java 中立步骤示例 |
+| `examples/spring` | `io.github.parrot-forest:merak-fsm-example-spring` | Spring 中立步骤示例 |
 | `examples/scheme` | — | [Scheme L0 `.sexp` 与 L1 `.ss` 状态机配置示例](examples/scheme/README.md)（详见 [Scheme 集成设计](docs/SCHEME-INTEGRATION-DESIGN.md)） |
 
-版本：`1.0.0-SNAPSHOT`。项目 Java 包均位于 `merak.fsm` 下。优化版本包含行为变更，升级前请阅读 [迁移说明](docs/MIGRATION.md)。
+版本：`1.0.0`。项目 Java 包均位于 `merak.fsm` 下。优化版本包含行为变更，升级前请阅读 [迁移说明](docs/MIGRATION.md)。
 
 ## 构建与运行
 
@@ -36,9 +36,9 @@ export JAVA_HOME=$(/usr/libexec/java_home -v 17)
 
 ```xml
 <dependency>
-    <groupId>merak.fsm</groupId>
+    <groupId>io.github.parrot-forest</groupId>
     <artifactId>merak-fsm-core</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.0.0</version>
 </dependency>
 ```
 

@@ -4,21 +4,21 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
-        <groupId>merak.fsm</groupId>
+        <groupId>io.github.parrot-forest</groupId>
         <artifactId>merak-fsm</artifactId>
-        <version>1.0.0-SNAPSHOT</version>
+        <version>1.0.0</version>
     </parent>
     <artifactId>merak-fsm-parrot</artifactId>
     <name>Merak FSM Parrot Component</name>
-    <description>Parrot JVM ComponentSpi adapter exposing Merak FSM over Parrot Wire 1.0</description>
+    <description>Parrot JVM ComponentSpi adapter exposing Merak FSM over Parrot Wire 1.0 (runtime parrot-protocol-jvm dependency is AGPL-3.0-only).</description>
     <dependencies>
         <dependency>
-            <groupId>merak.fsm</groupId>
+            <groupId>io.github.parrot-forest</groupId>
             <artifactId>merak-fsm-core</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
-            <groupId>merak.fsm</groupId>
+            <groupId>io.github.parrot-forest</groupId>
             <artifactId>merak-fsm-scheme</artifactId>
             <version>${project.version}</version>
         </dependency>
@@ -27,7 +27,7 @@
             <artifactId>jackson-databind</artifactId>
         </dependency>
         <dependency>
-            <groupId>parrot.protocol</groupId>
+            <groupId>io.github.parrot-forest</groupId>
             <artifactId>parrot-protocol-jvm</artifactId>
             <version>0.1.0</version>
             <scope>provided</scope>
