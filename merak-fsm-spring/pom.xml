@@ -11,6 +11,7 @@
 
     <modelVersion>4.0.0</modelVersion>
     <artifactId>merak-fsm-spring</artifactId>
+  <name>merak-fsm-spring</name>
     <packaging>jar</packaging>
     <description>FSM Spring Boot Starter - Annotation-based configuration and auto-configuration</description>
 

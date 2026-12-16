@@ -11,6 +11,7 @@
 
     <modelVersion>4.0.0</modelVersion>
     <artifactId>merak-fsm-core</artifactId>
+  <name>merak-fsm-core</name>
     <packaging>jar</packaging>
     <description>FSM Core Engine - Pure mechanism layer without any business dependencies</description>
 
