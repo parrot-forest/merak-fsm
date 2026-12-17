@@ -5,8 +5,8 @@ import java.util.*;
 /**
  * Pure zero-dependency JSON frontend feeding {@link StateMachineDocumentCompiler}.
  *
- * <p>Guarantees that JSON and Scheme FSM definitions compile through the exact same
- * {@link StateMachineDocumentCompiler} IR compiler with 100% feature parity.
+ * <p>Guarantees that JSON and Scheme FSM definitions compile through the exact same {@link
+ * StateMachineDocumentCompiler} IR compiler with 100% feature parity.
  *
  * @author zshuo336@gmail.com
  */

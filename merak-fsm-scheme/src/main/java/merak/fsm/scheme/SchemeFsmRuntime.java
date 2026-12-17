@@ -3,7 +3,6 @@ package merak.fsm.scheme;
 import java.time.Duration;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -33,7 +32,8 @@ import parrot.lang.scheme.Value;
 public final class SchemeFsmRuntime implements AutoCloseable {
   public static final long DEFAULT_INSTRUCTION_BUDGET = 10_000_000L;
   public static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(5);
-  public static final int DEFAULT_MAX_WORKERS = Math.max(4, Math.min(32, Runtime.getRuntime().availableProcessors() * 2));
+  public static final int DEFAULT_MAX_WORKERS =
+      Math.max(4, Math.min(32, Runtime.getRuntime().availableProcessors() * 2));
   public static final int DEFAULT_QUEUE_CAPACITY = 256;
 
   private static final AtomicInteger THREAD_SEQ = new AtomicInteger(1);
@@ -89,7 +89,8 @@ public final class SchemeFsmRuntime implements AutoCloseable {
       EngineSecurityPolicy securityPolicy,
       int maxWorkers,
       int queueCapacity) {
-    if (instructionBudget < 1) throw new IllegalArgumentException("instructionBudget must be positive");
+    if (instructionBudget < 1)
+      throw new IllegalArgumentException("instructionBudget must be positive");
     if (maxWorkers < 1) throw new IllegalArgumentException("maxWorkers must be positive");
     if (queueCapacity < 1) throw new IllegalArgumentException("queueCapacity must be positive");
     this.instructionBudget = instructionBudget;
@@ -98,7 +99,8 @@ public final class SchemeFsmRuntime implements AutoCloseable {
       throw new IllegalArgumentException("timeout must be positive");
     }
     this.resourceLimits = Objects.requireNonNull(resourceLimits, "resourceLimits");
-    this.allowedChildLibraries = List.copyOf(Objects.requireNonNull(allowedChildLibraries, "allowedChildLibraries"));
+    this.allowedChildLibraries =
+        List.copyOf(Objects.requireNonNull(allowedChildLibraries, "allowedChildLibraries"));
     this.securityPolicy = Objects.requireNonNull(securityPolicy, "securityPolicy");
     this.dispatchExecutor =
         new ThreadPoolExecutor(
@@ -142,9 +144,9 @@ public final class SchemeFsmRuntime implements AutoCloseable {
       extraLibs.add(List.of(lib.name.split(" ")));
     }
     long boundedBudget = Math.max(1L, Math.min(1_000_000_000L, instructionBudget));
-    Duration boundedWall = timeout == null || timeout.isZero() || timeout.isNegative() ? DEFAULT_TIMEOUT : timeout;
-    return EngineSecurityPolicy.safeWorkerSandbox(extraLibs)
-        .toBuilder()
+    Duration boundedWall =
+        timeout == null || timeout.isZero() || timeout.isNegative() ? DEFAULT_TIMEOUT : timeout;
+    return EngineSecurityPolicy.safeWorkerSandbox(extraLibs).toBuilder()
         .resourceLimits(resourceLimits)
         .maxInstructionBudget(boundedBudget)
         .maxWallTime(boundedWall)
@@ -228,7 +230,8 @@ public final class SchemeFsmRuntime implements AutoCloseable {
       }
       Value fn = interaction.binding(functionName);
       if (!(fn instanceof Value.Procedure)) {
-        throw new IllegalStateException("Scheme script '" + entry.id() + "' must define procedure: " + functionName);
+        throw new IllegalStateException(
+            "Scheme script '" + entry.id() + "' must define procedure: " + functionName);
       }
       return interaction.apply(entry.id() + "@" + functionName, fn, arguments).value;
     }

@@ -19,15 +19,16 @@ import parrot.lang.scheme.Value;
 /**
  * Exposes Merak FSM as the standard Scheme library {@code (merak fsm)}.
  *
- * <p>Delegates definition compilation to the shared {@link SchemeFsmConfigLoader} ->
- * {@code StateMachineDocumentCompiler} pipeline (100% parity with JSON and Java) and executes ALL
- * state-mutating operations asynchronously ({@code fsm-create}, {@code fsm-fire},
- * {@code fsm-evaluate}, {@code fsm-handle-timeout}, {@code fsm-pause}, {@code fsm-restore},
- * {@code fsm-cancel}, {@code fsm-jump-to}, {@code fsm-reopen}, {@code fsm-delete}) so entry,
- * exit, during, and transition Scheme scripts never deadlock the calling fiber.
+ * <p>Delegates definition compilation to the shared {@link SchemeFsmConfigLoader} -> {@code
+ * StateMachineDocumentCompiler} pipeline (100% parity with JSON and Java) and executes ALL
+ * state-mutating operations asynchronously ({@code fsm-create}, {@code fsm-fire}, {@code
+ * fsm-evaluate}, {@code fsm-handle-timeout}, {@code fsm-pause}, {@code fsm-restore}, {@code
+ * fsm-cancel}, {@code fsm-jump-to}, {@code fsm-reopen}, {@code fsm-delete}) so entry, exit, during,
+ * and transition Scheme scripts never deadlock the calling fiber.
  */
 public final class MerakFsmSchemeLibrary {
   public static final String LIBRARY_NAME = "merak fsm";
+
   @SuppressWarnings("rawtypes")
   public static final Value.HostType<FsmEngineRegistry.ManagedMachine> MACHINE_TYPE =
       new Value.HostType<>("merak-fsm-machine", FsmEngineRegistry.ManagedMachine.class);
@@ -99,10 +100,13 @@ public final class MerakFsmSchemeLibrary {
             (ctx, args) -> {
               FsmEngineRegistry.ManagedMachine<?> machine = unwrapMachine(args.get(0));
               String instanceId = expectString(args.get(1), "instance-id");
-              String eventId = args.get(2) == Value.FALSE ? null : expectString(args.get(2), "event-id");
+              String eventId =
+                  args.get(2) == Value.FALSE ? null : expectString(args.get(2), "event-id");
               String event = expectString(args.get(3), "event");
-              Map<String, Object> payload = args.size() >= 5 ? FsmSchemeCodec.toMap(args.get(4)) : Map.of();
-              return runAsync(ctx, runtime, () -> fireInstance(machine, instanceId, eventId, event, payload));
+              Map<String, Object> payload =
+                  args.size() >= 5 ? FsmSchemeCodec.toMap(args.get(4)) : Map.of();
+              return runAsync(
+                  ctx, runtime, () -> fireInstance(machine, instanceId, eventId, event, payload));
             }));
     fns.put(
         "fsm-evaluate",
@@ -116,8 +120,10 @@ public final class MerakFsmSchemeLibrary {
                   args.size() >= 3 && args.get(2) != Value.FALSE
                       ? expectString(args.get(2), "event-id")
                       : null;
-              Map<String, Object> payload = args.size() >= 4 ? FsmSchemeCodec.toMap(args.get(3)) : Map.of();
-              return runAsync(ctx, runtime, () -> evaluateInstance(machine, instanceId, eventId, payload));
+              Map<String, Object> payload =
+                  args.size() >= 4 ? FsmSchemeCodec.toMap(args.get(3)) : Map.of();
+              return runAsync(
+                  ctx, runtime, () -> evaluateInstance(machine, instanceId, eventId, payload));
             }));
     fns.put(
         "fsm-handle-timeout",
@@ -134,7 +140,9 @@ public final class MerakFsmSchemeLibrary {
                       ? FsmSchemeCodec.asKey(args.get(3))
                       : null;
               return runAsync(
-                  ctx, runtime, () -> timeoutInstance(machine, instanceId, expectedVersion, expectedState));
+                  ctx,
+                  runtime,
+                  () -> timeoutInstance(machine, instanceId, expectedVersion, expectedState));
             }));
     fns.put(
         "fsm-pause",
@@ -188,7 +196,8 @@ public final class MerakFsmSchemeLibrary {
               String instanceId = expectString(args.get(1), "instance-id");
               String target = FsmSchemeCodec.asKey(args.get(2));
               String reason = expectString(args.get(3), "reason");
-              return runAsync(ctx, runtime, () -> jumpInstance(machine, instanceId, target, reason));
+              return runAsync(
+                  ctx, runtime, () -> jumpInstance(machine, instanceId, target, reason));
             }));
     fns.put(
         "fsm-reopen",
@@ -200,7 +209,8 @@ public final class MerakFsmSchemeLibrary {
               String instanceId = expectString(args.get(1), "instance-id");
               String target = FsmSchemeCodec.asKey(args.get(2));
               String reason = expectString(args.get(3), "reason");
-              return runAsync(ctx, runtime, () -> reopenInstance(machine, instanceId, target, reason));
+              return runAsync(
+                  ctx, runtime, () -> reopenInstance(machine, instanceId, target, reason));
             }));
     fns.put(
         "fsm-delete",
@@ -219,7 +229,8 @@ public final class MerakFsmSchemeLibrary {
   private static HostOutcome runAsync(
       HostCallContext context, SchemeFsmRuntime runtime, java.util.function.Supplier<Value> task) {
     CompletableFuture<Value> future = CompletableFuture.supplyAsync(task, runtime.executor());
-    PendingToken token = context.pending(Duration.ofSeconds(10), () -> future.cancel(true), () -> {});
+    PendingToken token =
+        context.pending(Duration.ofSeconds(10), () -> future.cancel(true), () -> {});
     future.whenComplete(
         (value, err) -> {
           if (err == null) {
@@ -285,13 +296,19 @@ public final class MerakFsmSchemeLibrary {
   }
 
   private static <S> Value jumpInstance(
-      FsmEngineRegistry.ManagedMachine<S> machine, String instanceId, String target, String reason) {
+      FsmEngineRegistry.ManagedMachine<S> machine,
+      String instanceId,
+      String target,
+      String reason) {
     StateMachineInstance<S, Map<String, Object>> inst = machine.jumpTo(instanceId, target, reason);
     return FsmSchemeCodec.snapshotToScheme(inst, machine::formatState);
   }
 
   private static <S> Value reopenInstance(
-      FsmEngineRegistry.ManagedMachine<S> machine, String instanceId, String target, String reason) {
+      FsmEngineRegistry.ManagedMachine<S> machine,
+      String instanceId,
+      String target,
+      String reason) {
     StateMachineInstance<S, Map<String, Object>> inst = machine.reopen(instanceId, target, reason);
     return FsmSchemeCodec.snapshotToScheme(inst, machine::formatState);
   }

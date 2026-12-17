@@ -12,11 +12,11 @@ import merak.fsm.spi.ConditionType;
 import parrot.lang.scheme.Value;
 
 /**
- * {@link ConditionEvaluator} SPI implementation executing Scheme
- * {@code (evaluate-condition cond-meta ctx)}.
+ * {@link ConditionEvaluator} SPI implementation executing Scheme {@code (evaluate-condition
+ * cond-meta ctx)}.
  *
- * <p>Registers under {@link ConditionType#COMPOSITE} so {@code merak-fsm-core}'s
- * {@code RuleConditionEvaluator} validator does not reject Scheme script references.
+ * <p>Registers under {@link ConditionType#COMPOSITE} so {@code merak-fsm-core}'s {@code
+ * RuleConditionEvaluator} validator does not reject Scheme script references.
  */
 public final class SchemeConditionEvaluator implements ConditionEvaluator<Map<String, Object>> {
   public static final String ENTRY_FUNCTION = "evaluate-condition";
@@ -87,10 +87,14 @@ public final class SchemeConditionEvaluator implements ConditionEvaluator<Map<St
       return b.value ? ConditionResult.satisfied() : ConditionResult.notSatisfied("scheme-false");
     }
     Map<String, Object> map = FsmSchemeCodec.toMap(raw);
-    Object matchedObj = map.containsKey("matched") ? map.get("matched") : map.getOrDefault("satisfied", Boolean.FALSE);
+    Object matchedObj =
+        map.containsKey("matched")
+            ? map.get("matched")
+            : map.getOrDefault("satisfied", Boolean.FALSE);
     boolean matched = Boolean.TRUE.equals(matchedObj);
     String reason = map.get("reason") == null ? null : String.valueOf(map.get("reason"));
-    String branch = map.get("matched-branch") == null ? null : String.valueOf(map.get("matched-branch"));
+    String branch =
+        map.get("matched-branch") == null ? null : String.valueOf(map.get("matched-branch"));
     Map<String, Object> extracted =
         map.get("extracted-data") instanceof Map<?, ?> m
             ? new LinkedHashMap<>((Map<String, Object>) m)

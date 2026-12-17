@@ -36,19 +36,41 @@ class MerakFsmSchemeIntegrationTest {
   void timeoutReopenLookupAndBoundaryValidationInScheme() {
     FsmEngineRegistry registry = new FsmEngineRegistry();
     AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-12-11T00:00:00Z"));
-    Clock mutableClock = new Clock() {
-      @Override public java.time.ZoneId getZone() { return ZoneOffset.UTC; }
-      @Override public Clock withZone(java.time.ZoneId zone) { return this; }
-      @Override public Instant instant() { return now.get(); }
-    };
+    Clock mutableClock =
+        new Clock() {
+          @Override
+          public java.time.ZoneId getZone() {
+            return ZoneOffset.UTC;
+          }
+
+          @Override
+          public Clock withZone(java.time.ZoneId zone) {
+            return this;
+          }
+
+          @Override
+          public Instant instant() {
+            return now.get();
+          }
+        };
 
     StateMachineEngine<TimeoutState, Map<String, Object>> engine =
         StateMachineBuilder.<TimeoutState, Map<String, Object>>create("timed", TimeoutState.class)
             .clock(mutableClock)
-            .state(TimeoutState.WAITING).initial().timeout(Duration.ofSeconds(10), TimeoutState.EXPIRED).end()
-            .state(TimeoutState.EXPIRED).finalState().end()
-            .state(TimeoutState.DONE).finalState().end()
-            .transition(TimeoutState.WAITING, TimeoutState.DONE).event("finish").always().end()
+            .state(TimeoutState.WAITING)
+            .initial()
+            .timeout(Duration.ofSeconds(10), TimeoutState.EXPIRED)
+            .end()
+            .state(TimeoutState.EXPIRED)
+            .finalState()
+            .end()
+            .state(TimeoutState.DONE)
+            .finalState()
+            .end()
+            .transition(TimeoutState.WAITING, TimeoutState.DONE)
+            .event("finish")
+            .always()
+            .end()
             .build();
     registry.registerEnumMachine("timed", TimeoutState.class, engine);
 
@@ -56,38 +78,64 @@ class MerakFsmSchemeIntegrationTest {
       NativeLibrary lib = MerakFsmSchemeLibrary.create(registry, new SchemeScriptRegistry(), rt);
       try (Engine scheme = new Engine(text -> {}, Map.of(), List.of(lib), ResourceLimits.DEFAULT)) {
         // Lookup missing -> #f; get missing -> #f
-        assertEquals("#f", Engine.write(scheme.evaluate("t1.ss", "(import (rnrs) (merak fsm)) (fsm-lookup \"nope\")").value));
-        assertEquals("#f", Engine.write(scheme.evaluate("t2.ss",
-            "(import (rnrs) (merak fsm)) (fsm-get (fsm-lookup \"timed\") \"missing\")").value));
+        assertEquals(
+            "#f",
+            Engine.write(
+                scheme.evaluate("t1.ss", "(import (rnrs) (merak fsm)) (fsm-lookup \"nope\")")
+                    .value));
+        assertEquals(
+            "#f",
+            Engine.write(
+                scheme.evaluate(
+                        "t2.ss",
+                        "(import (rnrs) (merak fsm)) (fsm-get (fsm-lookup \"timed\") \"missing\")")
+                    .value));
 
-        // Create, advance clock past timeout, trigger fsm-handle-timeout, then fsm-reopen -> finish -> DONE
-        scheme.evaluate("t3.ss", "(import (rnrs) (merak fsm)) (fsm-create (fsm-lookup \"timed\") \"inst-1\" '((k . 1)))");
+        // Create, advance clock past timeout, trigger fsm-handle-timeout, then fsm-reopen -> finish
+        // -> DONE
+        scheme.evaluate(
+            "t3.ss",
+            "(import (rnrs) (merak fsm)) (fsm-create (fsm-lookup \"timed\") \"inst-1\" '((k . 1)))");
         now.set(now.get().plusSeconds(30));
-        Engine.Result rTimeout = scheme.evaluate("t4.ss",
-            "(import (rnrs) (merak fsm)) (cdr (assoc 'to-state (fsm-handle-timeout (fsm-lookup \"timed\") \"inst-1\")))");
+        Engine.Result rTimeout =
+            scheme.evaluate(
+                "t4.ss",
+                "(import (rnrs) (merak fsm)) (cdr (assoc 'to-state (fsm-handle-timeout (fsm-lookup \"timed\") \"inst-1\")))");
         assertEquals("\"EXPIRED\"", Engine.write(rTimeout.value));
 
-        Engine.Result rReopen = scheme.evaluate("t5.ss",
-            "(import (rnrs) (merak fsm)) (cdr (assoc 'state (fsm-reopen (fsm-lookup \"timed\") \"inst-1\" 'WAITING \"retry\")))");
+        Engine.Result rReopen =
+            scheme.evaluate(
+                "t5.ss",
+                "(import (rnrs) (merak fsm)) (cdr (assoc 'state (fsm-reopen (fsm-lookup \"timed\") \"inst-1\" 'WAITING \"retry\")))");
         assertEquals("\"WAITING\"", Engine.write(rReopen.value));
 
-        Engine.Result rFinish = scheme.evaluate("t6.ss",
-            "(import (rnrs) (merak fsm)) (cdr (assoc 'completed (fsm-fire (fsm-lookup \"timed\") \"inst-1\" #f \"finish\")))");
+        Engine.Result rFinish =
+            scheme.evaluate(
+                "t6.ss",
+                "(import (rnrs) (merak fsm)) (cdr (assoc 'completed (fsm-fire (fsm-lookup \"timed\") \"inst-1\" #f \"finish\")))");
         assertEquals("#t", Engine.write(rFinish.value));
 
         // Rule condition + validation boundaries
-        Engine.Result rRule = scheme.evaluate("t7.ss",
-            "(import (rnrs) (merak fsm))\n"
-                + "(define rm (fsm-define '((id . \"rule-m\") (states . ((A . initial) (B . final)))\n"
-                + "  (transitions . (((from . A) (to . B) (event . \"go\")\n"
-                + "    (condition . ((type . rule) (expression . \"score > 5\")))))))))\n"
-                + "(fsm-create rm \"r1\" '((score . 10)))\n"
-                + "(cdr (assoc 'to-state (fsm-fire rm \"r1\" \"e1\" \"go\")))");
+        Engine.Result rRule =
+            scheme.evaluate(
+                "t7.ss",
+                "(import (rnrs) (merak fsm))\n"
+                    + "(define rm (fsm-define '((id . \"rule-m\") (states . ((A . initial) (B . final)))\n"
+                    + "  (transitions . (((from . A) (to . B) (event . \"go\")\n"
+                    + "    (condition . ((type . rule) (expression . \"score > 5\")))))))))\n"
+                    + "(fsm-create rm \"r1\" '((score . 10)))\n"
+                    + "(cdr (assoc 'to-state (fsm-fire rm \"r1\" \"e1\" \"go\")))");
         assertEquals("\"B\"", Engine.write(rRule.value));
 
         // Invalid machine handle & invalid spec
-        assertThrows(Source.Error.class, () -> scheme.evaluate("bad1.ss", "(import (rnrs) (merak fsm)) (fsm-get 123 \"x\")"));
-        assertThrows(Source.Error.class, () -> scheme.evaluate("bad2.ss", "(import (rnrs) (merak fsm)) (fsm-define '((id . \"x\")))"));
+        assertThrows(
+            Source.Error.class,
+            () -> scheme.evaluate("bad1.ss", "(import (rnrs) (merak fsm)) (fsm-get 123 \"x\")"));
+        assertThrows(
+            Source.Error.class,
+            () ->
+                scheme.evaluate(
+                    "bad2.ss", "(import (rnrs) (merak fsm)) (fsm-define '((id . \"x\")))"));
       }
     }
   }
@@ -123,26 +171,32 @@ class MerakFsmSchemeIntegrationTest {
         List<Callable<Void>> tasks = new ArrayList<>();
         for (int w = 0; w < workers; w++) {
           final int wid = w;
-          tasks.add(() -> {
-            if (wid % 2 == 0) {
-              // Half via Scheme library (Mode B)
-              try (Engine eng = new Engine(text -> {}, Map.of(), List.of(lib), ResourceLimits.DEFAULT)) {
-                for (int i = 0; i < perWorker; i++) {
-                  eng.evaluate(
-                      "w.ss",
-                      "(import (rnrs) (merak fsm))\n"
-                          + "(fsm-fire (fsm-lookup \"counter\") \"c1\" \"e-" + wid + "-" + i + "\" \"inc\" '())");
+          tasks.add(
+              () -> {
+                if (wid % 2 == 0) {
+                  // Half via Scheme library (Mode B)
+                  try (Engine eng =
+                      new Engine(text -> {}, Map.of(), List.of(lib), ResourceLimits.DEFAULT)) {
+                    for (int i = 0; i < perWorker; i++) {
+                      eng.evaluate(
+                          "w.ss",
+                          "(import (rnrs) (merak fsm))\n"
+                              + "(fsm-fire (fsm-lookup \"counter\") \"c1\" \"e-"
+                              + wid
+                              + "-"
+                              + i
+                              + "\" \"inc\" '())");
+                    }
+                  }
+                } else {
+                  // Half via direct Java registry (Mode A shared engine)
+                  var managed = registry.find("counter").orElseThrow();
+                  for (int i = 0; i < perWorker; i++) {
+                    managed.fire("c1", "e-" + wid + "-" + i, "inc", Map.of());
+                  }
                 }
-              }
-            } else {
-              // Half via direct Java registry (Mode A shared engine)
-              var managed = registry.find("counter").orElseThrow();
-              for (int i = 0; i < perWorker; i++) {
-                managed.fire("c1", "e-" + wid + "-" + i, "inc", Map.of());
-              }
-            }
-            return null;
-          });
+                return null;
+              });
         }
         for (Future<Void> f : pool.invokeAll(tasks)) {
           f.get();

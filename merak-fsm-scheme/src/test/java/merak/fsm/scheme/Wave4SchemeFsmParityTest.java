@@ -9,7 +9,10 @@ import merak.fsm.definition.StateMachineDefinition;
 import org.junit.jupiter.api.Test;
 import parrot.lang.scheme.*;
 
-/** Wave 4 verification for merak-fsm-scheme: 100% JSON/Scheme parity, async fsm-create, full lifecycle & cycle guard. */
+/**
+ * Wave 4 verification for merak-fsm-scheme: 100% JSON/Scheme parity, async fsm-create, full
+ * lifecycle & cycle guard.
+ */
 class Wave4SchemeFsmParityTest {
 
   @Test
@@ -105,7 +108,8 @@ class Wave4SchemeFsmParityTest {
       assertEquals(def.getStates().size(), jsonDef.getStates().size());
       assertEquals(def.getTransitions().size(), jsonDef.getTransitions().size());
 
-      // Pure Scheme host exercises async fsm-create (with entry-action!), pause, restore, jump-to, delete!
+      // Pure Scheme host exercises async fsm-create (with entry-action!), pause, restore, jump-to,
+      // delete!
       var lib = MerakFsmSchemeLibrary.create(registry, scripts, runtime);
       Engine engine = new Engine(EngineSecurityPolicy.trustedHost(), List.of(lib));
       String script =

@@ -20,16 +20,17 @@ import parrot.lang.scheme.Value;
 
 /**
  * Tiered Scheme configuration loader for Merak FSM delegating 100% of state, transition, timeout,
- * entry/exit/during action, completion-delay, and priority compilation to the shared core
- * {@link StateMachineDocumentCompiler} (same compiler used by {@link JsonStateMachineCodec}).
+ * entry/exit/during action, completion-delay, and priority compilation to the shared core {@link
+ * StateMachineDocumentCompiler} (same compiler used by {@link JsonStateMachineCodec}).
  *
  * <p>Supports both:
+ *
  * <ul>
- *   <li>L0 {@code DATA_ONLY} static {@code .sexp} ({@link #loadDatum} / {@link #loadDatumStringStates})
- *       — zero code evaluation, inline {@code scheme-ast} strictly rejected;</li>
- *   <li>L1 {@code RESTRICTED_PURE} computable {@code .ss} DSL ({@link #evalConfig} /
- *       {@link #evalConfigStringStates}) with inline {@code scheme-ast} compilation and SHA-256
- *       snapshots.</li>
+ *   <li>L0 {@code DATA_ONLY} static {@code .sexp} ({@link #loadDatum} / {@link
+ *       #loadDatumStringStates}) — zero code evaluation, inline {@code scheme-ast} strictly
+ *       rejected;
+ *   <li>L1 {@code RESTRICTED_PURE} computable {@code .ss} DSL ({@link #evalConfig} / {@link
+ *       #evalConfigStringStates}) with inline {@code scheme-ast} compilation and SHA-256 snapshots.
  * </ul>
  */
 public final class SchemeFsmConfigLoader {
@@ -48,15 +49,13 @@ public final class SchemeFsmConfigLoader {
       SchemeScriptRegistry scripts,
       SchemeFsmRuntime runtime) {
     Objects.requireNonNull(sexpText, "sexpText");
-    Value datum = Reader.readDatum(name, sexpText, EngineSecurityPolicy.dataOnly().resourceLimits());
+    Value datum =
+        Reader.readDatum(name, sexpText, EngineSecurityPolicy.dataOnly().resourceLimits());
     return buildFromSpecValue(datum, registry, scripts, runtime, false);
   }
 
   public static FsmEngineRegistry.ManagedMachine<DynamicState> loadDatum(
-      Path file,
-      FsmEngineRegistry registry,
-      SchemeScriptRegistry scripts,
-      SchemeFsmRuntime runtime)
+      Path file, FsmEngineRegistry registry, SchemeScriptRegistry scripts, SchemeFsmRuntime runtime)
       throws IOException {
     return loadDatum(
         file.getFileName().toString(),
@@ -77,11 +76,15 @@ public final class SchemeFsmConfigLoader {
       SchemeScriptRegistry scripts,
       SchemeFsmRuntime runtime) {
     Objects.requireNonNull(sexpText, "sexpText");
-    Value datum = Reader.readDatum(name, sexpText, EngineSecurityPolicy.dataOnly().resourceLimits());
+    Value datum =
+        Reader.readDatum(name, sexpText, EngineSecurityPolicy.dataOnly().resourceLimits());
     return buildStringStateMachine(datum, registry, scripts, runtime, false);
   }
 
-  /** L1 RESTRICTED_PURE: evaluates a computable Scheme config DSL under {@link EngineSecurityPolicy}. */
+  /**
+   * L1 RESTRICTED_PURE: evaluates a computable Scheme config DSL under {@link
+   * EngineSecurityPolicy}.
+   */
   public static FsmEngineRegistry.ManagedMachine<DynamicState> evalConfig(
       String name,
       String schemeSource,
@@ -89,7 +92,8 @@ public final class SchemeFsmConfigLoader {
       FsmEngineRegistry registry,
       SchemeScriptRegistry scripts,
       SchemeFsmRuntime runtime) {
-    EngineSecurityPolicy effective = policy == null ? EngineSecurityPolicy.restrictedPure() : policy;
+    EngineSecurityPolicy effective =
+        policy == null ? EngineSecurityPolicy.restrictedPure() : policy;
     Engine.Result evaluated = Engine.evaluateRestricted(name, schemeSource, effective);
     return buildFromSpecValue(evaluated.value, registry, scripts, runtime, true);
   }
@@ -118,15 +122,20 @@ public final class SchemeFsmConfigLoader {
       FsmEngineRegistry registry,
       SchemeScriptRegistry scripts,
       SchemeFsmRuntime runtime) {
-    EngineSecurityPolicy effective = policy == null ? EngineSecurityPolicy.restrictedPure() : policy;
+    EngineSecurityPolicy effective =
+        policy == null ? EngineSecurityPolicy.restrictedPure() : policy;
     Engine.Result evaluated = Engine.evaluateRestricted(name, schemeSource, effective);
     return buildStringStateMachine(evaluated.value, registry, scripts, runtime, true);
   }
 
-  /** Evaluates a computable config under {@code policy} and emits an auditable static snapshot + SHA-256. */
+  /**
+   * Evaluates a computable config under {@code policy} and emits an auditable static snapshot +
+   * SHA-256.
+   */
   public static CanonicalSnapshot snapshot(
       String name, String schemeSource, EngineSecurityPolicy policy) {
-    EngineSecurityPolicy effective = policy == null ? EngineSecurityPolicy.restrictedPure() : policy;
+    EngineSecurityPolicy effective =
+        policy == null ? EngineSecurityPolicy.restrictedPure() : policy;
     Engine.Result evaluated = Engine.evaluateRestricted(name, schemeSource, effective);
     String rendered = Printer.render(evaluated.value, false);
     return new CanonicalSnapshot(rendered, sha256Hex(rendered));
@@ -150,7 +159,9 @@ public final class SchemeFsmConfigLoader {
     return sb.toString();
   }
 
-  /** Compiles a Scheme datum into a {@link StateMachineDefinition} using the shared core compiler. */
+  /**
+   * Compiles a Scheme datum into a {@link StateMachineDefinition} using the shared core compiler.
+   */
   public static StateMachineDefinition<String> parseDefinition(
       Value specVal, SchemeScriptRegistry scripts, boolean allowInlineAst) {
     Map<String, Object> ir = toCompilerIr(specVal);
@@ -202,7 +213,8 @@ public final class SchemeFsmConfigLoader {
             .conditionEvaluator(new SchemeConditionEvaluator(scripts, runtime))
             .build();
     return registry.register(
-        new FsmEngineRegistry.ManagedMachine<>(def.getMachineId(), engine, nameToState, stateToName));
+        new FsmEngineRegistry.ManagedMachine<>(
+            def.getMachineId(), engine, nameToState, stateToName));
   }
 
   static FsmEngineRegistry.ManagedMachine<String> buildStringStateMachine(
@@ -269,7 +281,10 @@ public final class SchemeFsmConfigLoader {
                 .type(ActionType.FIXED)
                 .handlerRef(SchemeActionHandler.HANDLER_ID)
                 .params(params)
-                .description(rawAct.get("description") == null ? null : String.valueOf(rawAct.get("description")))
+                .description(
+                    rawAct.get("description") == null
+                        ? null
+                        : String.valueOf(rawAct.get("description")))
                 .build();
           }
           if ("scheme-ast".equals(type)) {
@@ -291,7 +306,10 @@ public final class SchemeFsmConfigLoader {
                 .type(ActionType.FIXED)
                 .handlerRef(SchemeActionHandler.HANDLER_ID)
                 .params(params)
-                .description(rawAct.get("description") == null ? null : String.valueOf(rawAct.get("description")))
+                .description(
+                    rawAct.get("description") == null
+                        ? null
+                        : String.valueOf(rawAct.get("description")))
                 .build();
           }
           return null;

@@ -10,8 +10,8 @@ import java.util.function.Supplier;
 
 /**
  * Dedicated bounded executor (bounded thread count + bounded backpressure queue) for synchronous
- * {@code StateMachineEngine} calls so Akka actor threads are never blocked and {@code parrotDrain()}
- * can wait cleanly for in-flight transitions without affecting sibling components.
+ * {@code StateMachineEngine} calls so Akka actor threads are never blocked and {@code
+ * parrotDrain()} can wait cleanly for in-flight transitions without affecting sibling components.
  */
 public final class FsmBlockingExecutor implements AutoCloseable {
   public static final int DEFAULT_QUEUE_CAPACITY = 256;

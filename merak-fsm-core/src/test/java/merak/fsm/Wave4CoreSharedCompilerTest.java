@@ -14,7 +14,10 @@ import merak.fsm.persistence.InMemoryPersistence;
 import merak.fsm.spi.*;
 import org.junit.jupiter.api.Test;
 
-/** Wave 4 verification for merak-fsm-core: shared compiler, JSON parity, >32 String states, engine & rule fixes. */
+/**
+ * Wave 4 verification for merak-fsm-core: shared compiler, JSON parity, >32 String states, engine &
+ * rule fixes.
+ */
 class Wave4CoreSharedCompilerTest {
 
   record ScoreRecord(int score, boolean vip) {}
@@ -179,13 +182,22 @@ class Wave4CoreSharedCompilerTest {
           }
         };
 
-    // Engine B driven inside Engine A's action (proves EXECUTING is scoped per (engine, instanceId))
+    // Engine B driven inside Engine A's action (proves EXECUTING is scoped per (engine,
+    // instanceId))
     StateMachineEngine<String, Map<String, Object>> engineB =
         StateMachineBuilder.<String, Map<String, Object>>create("fsm-b", String.class)
             .clock(mutableClock)
-            .state("B0").initial().end()
-            .state("B1").finalState().end()
-            .transition("B0", "B1").id("b-go").event("GO").always().end()
+            .state("B0")
+            .initial()
+            .end()
+            .state("B1")
+            .finalState()
+            .end()
+            .transition("B0", "B1")
+            .id("b-go")
+            .event("GO")
+            .always()
+            .end()
             .build();
     engineB.create("b-inst", new HashMap<>());
 
@@ -205,22 +217,30 @@ class Wave4CoreSharedCompilerTest {
                   }
 
                   @Override
-                  public ActionResult execute(ActionDefinition action, Map<String, Object> context) {
+                  public ActionResult execute(
+                      ActionDefinition action, Map<String, Object> context) {
                     var bRes = engineB.fire("b-inst", "GO", Map.of());
                     return bRes.isTransitioned()
                         ? ActionResult.success()
                         : ActionResult.fail("B failed");
                   }
                 })
-            .state("WAIT").initial().timeout(Duration.ofSeconds(10), "EXPIRED").end()
-            .state("EXPIRED").finalState().end()
-            .state("DONE").finalState().end()
+            .state("WAIT")
+            .initial()
+            .timeout(Duration.ofSeconds(10), "EXPIRED")
+            .end()
+            .state("EXPIRED")
+            .finalState()
+            .end()
+            .state("DONE")
+            .finalState()
+            .end()
             .transition("WAIT", "DONE")
-                .id("finish")
-                .event("COMPLETE")
-                .always()
-                .action(ActionDefinition.fixed("driveB"))
-                .end()
+            .id("finish")
+            .event("COMPLETE")
+            .always()
+            .action(ActionDefinition.fixed("driveB"))
+            .end()
             .persistence(new InMemoryPersistence<>())
             .build();
 
@@ -254,17 +274,22 @@ class Wave4CoreSharedCompilerTest {
     var pojoEval = new RuleConditionEvaluator<OrderPojo>();
     assertTrue(
         pojoEval
-            .evaluate(ConditionDefinition.rule("amount >= 100 && active == true"), new OrderPojo(150, true))
+            .evaluate(
+                ConditionDefinition.rule("amount >= 100 && active == true"),
+                new OrderPojo(150, true))
             .isSatisfied());
     assertFalse(
         pojoEval
-            .evaluate(ConditionDefinition.rule("amount >= 100 && active == true"), new OrderPojo(150, false))
+            .evaluate(
+                ConditionDefinition.rule("amount >= 100 && active == true"),
+                new OrderPojo(150, false))
             .isSatisfied());
 
     var recEval = new RuleConditionEvaluator<ScoreRecord>();
     assertTrue(
         recEval
-            .evaluate(ConditionDefinition.rule("score > 80 && vip == 'true'"), new ScoreRecord(95, true))
+            .evaluate(
+                ConditionDefinition.rule("score > 80 && vip == 'true'"), new ScoreRecord(95, true))
             .isSatisfied());
   }
 }

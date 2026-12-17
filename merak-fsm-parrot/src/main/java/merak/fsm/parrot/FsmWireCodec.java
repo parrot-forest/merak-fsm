@@ -22,8 +22,8 @@ import parrot.lang.scheme.Reader;
 import parrot.lang.scheme.Value;
 
 /**
- * Wire 1.0 dual-protocol codec & dispatcher for {@code bin:merak.fsm.*#v1} (JSON) and
- * {@code bin:merak.fsm.*#v1+datum} (L0 S-Expression Datum) messages.
+ * Wire 1.0 dual-protocol codec & dispatcher for {@code bin:merak.fsm.*#v1} (JSON) and {@code
+ * bin:merak.fsm.*#v1+datum} (L0 S-Expression Datum) messages.
  */
 public final class FsmWireCodec {
   public static final String DATUM_SUFFIX = "+datum";
@@ -80,10 +80,7 @@ public final class FsmWireCodec {
   private FsmWireCodec() {}
 
   public static WireReply dispatch(
-      FsmEngineRegistry registry,
-      Set<String> allowedMachines,
-      String typeKey,
-      byte[] payload) {
+      FsmEngineRegistry registry, Set<String> allowedMachines, String typeKey, byte[] payload) {
     Optional<Set<String>> opt =
         (allowedMachines == null || allowedMachines.isEmpty())
             ? Optional.empty()
@@ -98,10 +95,14 @@ public final class FsmWireCodec {
       byte[] payload) {
     if (payload == null || payload.length > MAX_PAYLOAD_BYTES) {
       throw new WireErrorException(
-          CODE_BAD_REQUEST, "merak.bad-request", false, "Payload missing or exceeds 1 MiB Wire budget");
+          CODE_BAD_REQUEST,
+          "merak.bad-request",
+          false,
+          "Payload missing or exceeds 1 MiB Wire budget");
     }
     boolean isDatum = typeKey != null && typeKey.endsWith(DATUM_SUFFIX);
-    String baseTypeKey = isDatum ? typeKey.substring(0, typeKey.length() - DATUM_SUFFIX.length()) : typeKey;
+    String baseTypeKey =
+        isDatum ? typeKey.substring(0, typeKey.length() - DATUM_SUFFIX.length()) : typeKey;
     JsonNode root = isDatum ? parseDatumAsJson(baseTypeKey, payload) : parseJson(payload);
     String correlationId = textOrNull(root, "correlationId");
     String replyTo = textOrNull(root, "replyTo");
@@ -114,8 +115,12 @@ public final class FsmWireCodec {
             case TYPE_FIRE -> handleFire(registry, allowedMachines, body);
             case TYPE_GET -> handleGet(registry, allowedMachines, body);
             case TYPE_TIMEOUT -> handleTimeout(registry, allowedMachines, body);
-            default -> throw new WireErrorException(
-                CODE_BAD_REQUEST, "merak.bad-request", false, "Unsupported FSM typeKey: " + typeKey);
+            default ->
+                throw new WireErrorException(
+                    CODE_BAD_REQUEST,
+                    "merak.bad-request",
+                    false,
+                    "Unsupported FSM typeKey: " + typeKey);
           };
       if (isDatum) {
         return new WireReply(
@@ -128,13 +133,17 @@ public final class FsmWireCodec {
     } catch (WireErrorException wire) {
       throw wire;
     } catch (InstanceNotFoundException notFound) {
-      throw new WireErrorException(CODE_NOT_FOUND, "fsm.instance-not-found", false, notFound.getMessage());
+      throw new WireErrorException(
+          CODE_NOT_FOUND, "fsm.instance-not-found", false, notFound.getMessage());
     } catch (StateNotFoundException badState) {
-      throw new WireErrorException(CODE_BAD_REQUEST, "fsm.state-not-found", false, badState.getMessage());
+      throw new WireErrorException(
+          CODE_BAD_REQUEST, "fsm.state-not-found", false, badState.getMessage());
     } catch (FSMException fsmErr) {
       String msg = fsmErr.getMessage() == null ? "" : fsmErr.getMessage();
-      boolean conflict = msg.toLowerCase().contains("version") || msg.toLowerCase().contains("exists");
-      boolean capacity = msg.toLowerCase().contains("capacity") || msg.toLowerCase().contains("limit");
+      boolean conflict =
+          msg.toLowerCase().contains("version") || msg.toLowerCase().contains("exists");
+      boolean capacity =
+          msg.toLowerCase().contains("capacity") || msg.toLowerCase().contains("limit");
       if (capacity) {
         throw new WireErrorException(CODE_CONFLICT, "fsm.capacity-exceeded", true, msg);
       }
@@ -144,18 +153,22 @@ public final class FsmWireCodec {
           conflict,
           msg);
     } catch (IllegalArgumentException badArg) {
-      throw new WireErrorException(CODE_BAD_REQUEST, "merak.bad-request", false, badArg.getMessage());
+      throw new WireErrorException(
+          CODE_BAD_REQUEST, "merak.bad-request", false, badArg.getMessage());
     } catch (Exception other) {
       throw new WireErrorException(CODE_INTERNAL, "fsm.internal", false, other.getMessage());
     }
   }
 
-  public static byte[] wrapAsyncReply(String correlationId, String innerTypeKey, byte[] innerPayload) {
+  public static byte[] wrapAsyncReply(
+      String correlationId, String innerTypeKey, byte[] innerPayload) {
     try {
       boolean isDatum = innerTypeKey != null && innerTypeKey.endsWith(DATUM_SUFFIX);
       if (isDatum) {
         String rawDatum = new String(innerPayload, StandardCharsets.UTF_8);
-        Value bodyVal = Reader.readDatum("async-reply", rawDatum, EngineSecurityPolicy.dataOnly().resourceLimits());
+        Value bodyVal =
+            Reader.readDatum(
+                "async-reply", rawDatum, EngineSecurityPolicy.dataOnly().resourceLimits());
         Map<String, Object> env = new LinkedHashMap<>();
         env.put("correlationId", correlationId);
         env.put("typeKey", innerTypeKey);
@@ -165,7 +178,10 @@ public final class FsmWireCodec {
         byte[] out = rendered.getBytes(StandardCharsets.UTF_8);
         if (out.length > MAX_PAYLOAD_BYTES) {
           throw new WireErrorException(
-              CODE_INTERNAL, "merak.payload-too-large", false, "Async datum reply exceeds 1 MiB Wire budget");
+              CODE_INTERNAL,
+              "merak.payload-too-large",
+              false,
+              "Async datum reply exceeds 1 MiB Wire budget");
         }
         return out;
       }
@@ -186,7 +202,8 @@ public final class FsmWireCodec {
     return wrapAsyncError(correlationId, error, false);
   }
 
-  public static byte[] wrapAsyncError(String correlationId, WireErrorException error, boolean isDatum) {
+  public static byte[] wrapAsyncError(
+      String correlationId, WireErrorException error, boolean isDatum) {
     try {
       if (isDatum) {
         Map<String, Object> errMap = new LinkedHashMap<>();
@@ -218,7 +235,8 @@ public final class FsmWireCodec {
     }
     try {
       boolean isDatum = typeKey != null && typeKey.endsWith(DATUM_SUFFIX);
-      String baseTypeKey = isDatum ? typeKey.substring(0, typeKey.length() - DATUM_SUFFIX.length()) : typeKey;
+      String baseTypeKey =
+          isDatum ? typeKey.substring(0, typeKey.length() - DATUM_SUFFIX.length()) : typeKey;
       JsonNode root = isDatum ? parseDatumAsJson(baseTypeKey, payload) : parseJson(payload);
       String correlationId = textOrNull(root, "correlationId");
       String replyTo = textOrNull(root, "replyTo");
@@ -236,7 +254,8 @@ public final class FsmWireCodec {
     String machineId = requireText(body, "machineId");
     String instanceId = requireText(body, "instanceId");
     Map<String, Object> ctx = toMap(body.get("context"));
-    FsmEngineRegistry.ManagedMachine<?> machine = resolveMachine(registry, allowedMachines, machineId);
+    FsmEngineRegistry.ManagedMachine<?> machine =
+        resolveMachine(registry, allowedMachines, machineId);
     return encodeSnapshot(machine, machine.create(instanceId, ctx));
   }
 
@@ -247,7 +266,8 @@ public final class FsmWireCodec {
     String eventId = textOrNull(body, "eventId");
     String event = requireText(body, "event");
     Map<String, Object> payload = toMap(body.get("payload"));
-    FsmEngineRegistry.ManagedMachine<?> machine = resolveMachine(registry, allowedMachines, machineId);
+    FsmEngineRegistry.ManagedMachine<?> machine =
+        resolveMachine(registry, allowedMachines, machineId);
     return executeFire(machine, instanceId, eventId, event, payload);
   }
 
@@ -266,7 +286,8 @@ public final class FsmWireCodec {
       FsmEngineRegistry registry, Optional<Set<String>> allowedMachines, JsonNode body) {
     String machineId = requireText(body, "machineId");
     String instanceId = requireText(body, "instanceId");
-    FsmEngineRegistry.ManagedMachine<?> machine = resolveMachine(registry, allowedMachines, machineId);
+    FsmEngineRegistry.ManagedMachine<?> machine =
+        resolveMachine(registry, allowedMachines, machineId);
     return executeGet(machine, instanceId);
   }
 
@@ -284,9 +305,11 @@ public final class FsmWireCodec {
       FsmEngineRegistry registry, Optional<Set<String>> allowedMachines, JsonNode body) {
     String machineId = requireText(body, "machineId");
     String instanceId = requireText(body, "instanceId");
-    Long expectedVersion = body.hasNonNull("expectedVersion") ? body.get("expectedVersion").asLong() : null;
+    Long expectedVersion =
+        body.hasNonNull("expectedVersion") ? body.get("expectedVersion").asLong() : null;
     String expectedState = textOrNull(body, "expectedState");
-    FsmEngineRegistry.ManagedMachine<?> machine = resolveMachine(registry, allowedMachines, machineId);
+    FsmEngineRegistry.ManagedMachine<?> machine =
+        resolveMachine(registry, allowedMachines, machineId);
     return executeTimeout(machine, instanceId, expectedVersion, expectedState);
   }
 
@@ -302,18 +325,29 @@ public final class FsmWireCodec {
 
   private static FsmEngineRegistry.ManagedMachine<?> resolveMachine(
       FsmEngineRegistry registry, Optional<Set<String>> allowedMachines, String machineId) {
-    if (allowedMachines != null && allowedMachines.isPresent() && !allowedMachines.get().contains(machineId)) {
+    if (allowedMachines != null
+        && allowedMachines.isPresent()
+        && !allowedMachines.get().contains(machineId)) {
       throw new WireErrorException(
           CODE_FORBIDDEN, "merak.forbidden", false, "Machine not permitted: " + machineId);
     }
-    return registry.find(machineId).orElseThrow(() -> new WireErrorException(
-        CODE_NOT_FOUND, "fsm.machine-not-found", false, "Unknown machine: " + machineId));
+    return registry
+        .find(machineId)
+        .orElseThrow(
+            () ->
+                new WireErrorException(
+                    CODE_NOT_FOUND,
+                    "fsm.machine-not-found",
+                    false,
+                    "Unknown machine: " + machineId));
   }
 
   @SuppressWarnings("unchecked")
   private static <S> WireReply encodeSnapshot(
-      FsmEngineRegistry.ManagedMachine<S> machine, StateMachineInstance<?, Map<String, Object>> inst) {
-    StateMachineInstance<S, Map<String, Object>> typed = (StateMachineInstance<S, Map<String, Object>>) inst;
+      FsmEngineRegistry.ManagedMachine<S> machine,
+      StateMachineInstance<?, Map<String, Object>> inst) {
+    StateMachineInstance<S, Map<String, Object>> typed =
+        (StateMachineInstance<S, Map<String, Object>>) inst;
     Map<String, Object> out = new LinkedHashMap<>();
     out.put("machineId", typed.getMachineId());
     out.put("instanceId", typed.getInstanceId());
@@ -355,7 +389,10 @@ public final class FsmWireCodec {
       throw wire;
     } catch (Exception err) {
       throw new WireErrorException(
-          CODE_BAD_REQUEST, "merak.bad-request", false, "Invalid Scheme datum: " + err.getMessage());
+          CODE_BAD_REQUEST,
+          "merak.bad-request",
+          false,
+          "Invalid Scheme datum: " + err.getMessage());
     }
   }
 
@@ -367,7 +404,10 @@ public final class FsmWireCodec {
       byte[] out = rendered.getBytes(StandardCharsets.UTF_8);
       if (out.length > MAX_PAYLOAD_BYTES) {
         throw new WireErrorException(
-            CODE_INTERNAL, "merak.payload-too-large", false, "Datum reply exceeds 1 MiB Wire budget");
+            CODE_INTERNAL,
+            "merak.payload-too-large",
+            false,
+            "Datum reply exceeds 1 MiB Wire budget");
       }
       return out;
     } catch (WireErrorException wire) {
@@ -381,7 +421,8 @@ public final class FsmWireCodec {
     try {
       JsonNode node = MAPPER.readTree(bytes);
       if (node == null || !node.isObject()) {
-        throw new WireErrorException(CODE_BAD_REQUEST, "merak.bad-request", false, "JSON object required");
+        throw new WireErrorException(
+            CODE_BAD_REQUEST, "merak.bad-request", false, "JSON object required");
       }
       checkDepth(node, 0);
       return node;
@@ -422,7 +463,8 @@ public final class FsmWireCodec {
   private static Map<String, Object> toMap(JsonNode node) {
     if (node == null || node.isNull()) return Map.of();
     if (!node.isObject()) {
-      throw new WireErrorException(CODE_BAD_REQUEST, "merak.bad-request", false, "Expected JSON object");
+      throw new WireErrorException(
+          CODE_BAD_REQUEST, "merak.bad-request", false, "Expected JSON object");
     }
     return MAPPER.convertValue(node, LinkedHashMap.class);
   }

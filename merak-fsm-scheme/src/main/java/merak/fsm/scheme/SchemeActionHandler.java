@@ -13,7 +13,8 @@ import merak.fsm.spi.ActionType;
 import parrot.lang.scheme.Value;
 
 /**
- * {@link ActionHandler} SPI implementation executing Scheme {@code (execute-action action-meta ctx)}.
+ * {@link ActionHandler} SPI implementation executing Scheme {@code (execute-action action-meta
+ * ctx)}.
  */
 public final class SchemeActionHandler implements ActionHandler<Map<String, Object>> {
   public static final String HANDLER_ID = "scheme";
@@ -103,7 +104,8 @@ public final class SchemeActionHandler implements ActionHandler<Map<String, Obje
     Object okObj = map.getOrDefault("ok", Boolean.TRUE);
     boolean ok = !(Boolean.FALSE.equals(okObj));
     if (!ok) {
-      String err = map.get("error") == null ? "Scheme action failed" : String.valueOf(map.get("error"));
+      String err =
+          map.get("error") == null ? "Scheme action failed" : String.valueOf(map.get("error"));
       return ActionResult.fail(err);
     }
     List<String> outputs = new ArrayList<>();

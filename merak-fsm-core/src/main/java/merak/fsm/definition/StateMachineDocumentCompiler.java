@@ -10,10 +10,10 @@ import merak.fsm.spi.ConditionType;
  * Format-agnostic shared compiler from normalized IR documents ({@code Map<String, Object>}) into
  * validated {@link StateMachineDefinition} instances.
  *
- * <p>Both JSON ({@link JsonStateMachineCodec}) and Scheme ({@code SchemeFsmConfigLoader} /
- * {@code MerakFsmSchemeLibrary}) compile through this single shared core compiler with zero
- * duplicated state/transition/action/condition/timeout logic, achieving 100% feature parity across
- * Java, JSON, and Scheme definitions.
+ * <p>Both JSON ({@link JsonStateMachineCodec}) and Scheme ({@code SchemeFsmConfigLoader} / {@code
+ * MerakFsmSchemeLibrary}) compile through this single shared core compiler with zero duplicated
+ * state/transition/action/condition/timeout logic, achieving 100% feature parity across Java, JSON,
+ * and Scheme definitions.
  *
  * @author zshuo336@gmail.com
  */
@@ -22,8 +22,8 @@ public final class StateMachineDocumentCompiler {
   @FunctionalInterface
   public interface ConditionExtension {
     /**
-     * Compiles a custom condition type (e.g. {@code scheme} / {@code scheme-ast}). Return
-     * {@code null} to fall back to core built-in condition types.
+     * Compiles a custom condition type (e.g. {@code scheme} / {@code scheme-ast}). Return {@code
+     * null} to fall back to core built-in condition types.
      */
     ConditionDefinition compile(
         String machineId, int transitionIndex, String type, Map<String, Object> rawCondition);
@@ -48,7 +48,10 @@ public final class StateMachineDocumentCompiler {
 
   private StateMachineDocumentCompiler() {}
 
-  /** Compiles a normalized IR document into a {@code StateMachineDefinition<String>} with stable string state identities. */
+  /**
+   * Compiles a normalized IR document into a {@code StateMachineDefinition<String>} with stable
+   * string state identities.
+   */
   public static StateMachineDefinition<String> compileStringStates(
       Map<String, Object> doc, CompileOptions options) {
     return compile(doc, String.class, Function.identity(), options);
@@ -62,9 +65,8 @@ public final class StateMachineDocumentCompiler {
   }
 
   /**
-   * Core format-agnostic compiler supporting 100% of {@link StateMachineDefinition},
-   * {@link StateDefinition}, and {@link TransitionDefinition} fields (both camelCase and
-   * kebab-case keys).
+   * Core format-agnostic compiler supporting 100% of {@link StateMachineDefinition}, {@link
+   * StateDefinition}, and {@link TransitionDefinition} fields (both camelCase and kebab-case keys).
    */
   @SuppressWarnings("unchecked")
   public static <S> StateMachineDefinition<S> compile(
@@ -148,8 +150,7 @@ public final class StateMachineDocumentCompiler {
       }
       Duration timeout =
           parseDuration(firstOf(spec, "timeout", "timeoutMs", "timeout-ms"), "state.timeout");
-      String timeoutTargetName =
-          optionalString(firstOf(spec, "timeoutTarget", "timeout-target"));
+      String timeoutTargetName = optionalString(firstOf(spec, "timeoutTarget", "timeout-target"));
       S timeoutTarget =
           timeoutTargetName == null
               ? null
@@ -198,7 +199,8 @@ public final class StateMachineDocumentCompiler {
               .build());
     }
 
-    String explicitInitial = optionalString(firstOf(doc, "initialState", "initial-state", "initial"));
+    String explicitInitial =
+        optionalString(firstOf(doc, "initialState", "initial-state", "initial"));
     if (explicitInitial != null) {
       S explicit = lookupState(resolvedStates, explicitInitial, "initialState");
       if (initialState != null && !Objects.equals(initialState, explicit)) {
@@ -225,8 +227,7 @@ public final class StateMachineDocumentCompiler {
         S from = lookupState(resolvedStates, fromName, "transition.from");
         S to = lookupState(resolvedStates, toName, "transition.to");
 
-        String transitionId =
-            optionalString(firstOf(t, "id", "transitionId", "transition-id"));
+        String transitionId = optionalString(firstOf(t, "id", "transitionId", "transition-id"));
         if (transitionId == null || transitionId.isBlank()) {
           transitionId = "t_" + tIdx;
         }
@@ -249,7 +250,9 @@ public final class StateMachineDocumentCompiler {
           if (!(t.get("action") instanceof Map<?, ?> actMap)) {
             throw new IllegalArgumentException("transition.action must be an object/alist");
           }
-          actions.add(parseSingleAction(machineId, "act_" + tIdx + "_" + actions.size(), asStringMap(actMap), opts));
+          actions.add(
+              parseSingleAction(
+                  machineId, "act_" + tIdx + "_" + actions.size(), asStringMap(actMap), opts));
         }
 
         transitionDefs.add(
@@ -300,7 +303,8 @@ public final class StateMachineDocumentCompiler {
     String type =
         requireString(condMap.get("type"), "condition.type").trim().toLowerCase(Locale.ROOT);
     if (opts.conditionExtension() != null) {
-      ConditionDefinition custom = opts.conditionExtension().compile(machineId, tIdx, type, condMap);
+      ConditionDefinition custom =
+          opts.conditionExtension().compile(machineId, tIdx, type, condMap);
       if (custom != null) return custom;
     }
     String condId = optionalString(firstOf(condMap, "id", "conditionId", "condition-id"));
@@ -309,31 +313,38 @@ public final class StateMachineDocumentCompiler {
 
     return switch (type) {
       case "always" -> ConditionDefinition.always();
-      case "auto" -> ConditionDefinition.builder()
-          .conditionId(condId)
-          .type(ConditionType.AUTO)
-          .params(params)
-          .build();
-      case "rule" -> ConditionDefinition.builder()
-          .conditionId(condId)
-          .type(ConditionType.RULE)
-          .expression(requireString(condMap.get("expression"), "condition.expression"))
-          .params(params)
-          .build();
-      case "llm" -> ConditionDefinition.builder()
-          .conditionId(condId)
-          .type(ConditionType.LLM)
-          .expression(requireString(firstOf(condMap, "expression", "promptRef", "prompt-ref"), "condition.expression"))
-          .expectation(optionalString(condMap.get("expectation")))
-          .params(params)
-          .build();
-      case "composite" -> ConditionDefinition.builder()
-          .conditionId(condId)
-          .type(ConditionType.COMPOSITE)
-          .expression(optionalString(condMap.get("expression")))
-          .expectation(optionalString(condMap.get("expectation")))
-          .params(params)
-          .build();
+      case "auto" ->
+          ConditionDefinition.builder()
+              .conditionId(condId)
+              .type(ConditionType.AUTO)
+              .params(params)
+              .build();
+      case "rule" ->
+          ConditionDefinition.builder()
+              .conditionId(condId)
+              .type(ConditionType.RULE)
+              .expression(requireString(condMap.get("expression"), "condition.expression"))
+              .params(params)
+              .build();
+      case "llm" ->
+          ConditionDefinition.builder()
+              .conditionId(condId)
+              .type(ConditionType.LLM)
+              .expression(
+                  requireString(
+                      firstOf(condMap, "expression", "promptRef", "prompt-ref"),
+                      "condition.expression"))
+              .expectation(optionalString(condMap.get("expectation")))
+              .params(params)
+              .build();
+      case "composite" ->
+          ConditionDefinition.builder()
+              .conditionId(condId)
+              .type(ConditionType.COMPOSITE)
+              .expression(optionalString(condMap.get("expression")))
+              .expectation(optionalString(condMap.get("expectation")))
+              .params(params)
+              .build();
       default -> throw new IllegalArgumentException("Unsupported condition type: " + type);
     };
   }
@@ -342,7 +353,8 @@ public final class StateMachineDocumentCompiler {
       String machineId, String prefix, Object rawActions, CompileOptions opts, int baseIdx) {
     if (rawActions == null) return List.of();
     if (rawActions instanceof Map<?, ?> single) {
-      return List.of(parseSingleAction(machineId, prefix + "_" + baseIdx, asStringMap(single), opts));
+      return List.of(
+          parseSingleAction(machineId, prefix + "_" + baseIdx, asStringMap(single), opts));
     }
     if (!(rawActions instanceof List<?> list)) {
       throw new IllegalArgumentException("Actions field must be a list of action objects");

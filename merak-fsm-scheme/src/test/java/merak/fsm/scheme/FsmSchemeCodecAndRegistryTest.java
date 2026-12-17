@@ -13,7 +13,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -44,7 +43,8 @@ class FsmSchemeCodecAndRegistryTest {
     BigInteger huge = BigInteger.ONE.shiftLeft(100);
     assertEquals(huge, FsmSchemeCodec.toJava(FsmSchemeCodec.toScheme(huge)));
     assertEquals(3.25, (Double) FsmSchemeCodec.toJava(FsmSchemeCodec.toScheme(3.25)), 1e-9);
-    assertEquals(0.5, (Double) FsmSchemeCodec.toJava(Value.rational(BigInteger.ONE, BigInteger.TWO)), 1e-9);
+    assertEquals(
+        0.5, (Double) FsmSchemeCodec.toJava(Value.rational(BigInteger.ONE, BigInteger.TWO)), 1e-9);
 
     byte[] raw = new byte[] {1, 2, (byte) 255};
     assertArrayEquals(raw, (byte[]) FsmSchemeCodec.toJava(FsmSchemeCodec.toScheme(raw)));
@@ -76,7 +76,8 @@ class FsmSchemeCodecAndRegistryTest {
   }
 
   @Test
-  void scriptRegistryResolvesDirectPrefixedInlineFileAndRejectsUnknown(@TempDir Path tempDir) throws Exception {
+  void scriptRegistryResolvesDirectPrefixedInlineFileAndRejectsUnknown(@TempDir Path tempDir)
+      throws Exception {
     SchemeScriptRegistry registry = new SchemeScriptRegistry();
     registry.register("my-act", "(import (rnrs)) (define (execute-action m c) #t)");
     assertEquals("my-act", registry.resolve("my-act").id());
@@ -87,7 +88,8 @@ class FsmSchemeCodecAndRegistryTest {
     assertThrows(IllegalArgumentException.class, () -> registry.resolve("scheme:(import (rnrs))"));
     assertThrows(IllegalArgumentException.class, () -> registry.resolve("(import (rnrs))"));
     Path file = tempDir.resolve("file-act.ss");
-    Files.writeString(file, "(import (rnrs)) (define (execute-action m c) #t)", StandardCharsets.UTF_8);
+    Files.writeString(
+        file, "(import (rnrs)) (define (execute-action m c) #t)", StandardCharsets.UTF_8);
     assertThrows(IllegalArgumentException.class, () -> registry.resolve(file.toString()));
 
     // Explicit opt-in enables inline & confined directory resolution (still rejecting escapes)
@@ -122,15 +124,25 @@ class FsmSchemeCodecAndRegistryTest {
         new SchemeFsmRuntime(5_000L, Duration.ofSeconds(2), ResourceLimits.DEFAULT, List.of())) {
       SchemeActionHandler handler = new SchemeActionHandler(scripts, smallBudget);
 
-      ActionResult rInf = handler.execute(
-          ActionDefinition.builder().actionId("a1").type(ActionType.FIXED).handlerRef("scheme.inf").build(),
-          Map.of());
+      ActionResult rInf =
+          handler.execute(
+              ActionDefinition.builder()
+                  .actionId("a1")
+                  .type(ActionType.FIXED)
+                  .handlerRef("scheme.inf")
+                  .build(),
+              Map.of());
       assertFalse(rInf.isSuccess());
       assertNotNull(rInf.getErrorMessage());
 
-      ActionResult rNotProc = handler.execute(
-          ActionDefinition.builder().actionId("a2").type(ActionType.FIXED).handlerRef("scheme.not-proc").build(),
-          Map.of());
+      ActionResult rNotProc =
+          handler.execute(
+              ActionDefinition.builder()
+                  .actionId("a2")
+                  .type(ActionType.FIXED)
+                  .handlerRef("scheme.not-proc")
+                  .build(),
+              Map.of());
       assertFalse(rNotProc.isSuccess());
       assertTrue(rNotProc.getErrorMessage().contains("must define procedure"));
     }
@@ -157,39 +169,75 @@ class FsmSchemeCodecAndRegistryTest {
       assertEquals("custom-scheme", actHandler.getHandlerId());
       assertEquals(Set.of("m1"), actHandler.supportedMachineIds());
 
-      assertTrue(actHandler.execute(
-          ActionDefinition.builder().actionId("1").type(ActionType.FLOW).params(Map.of("script", "act-true")).build(),
-          null).isSuccess());
-      assertFalse(actHandler.execute(
-          ActionDefinition.builder().actionId("2").type(ActionType.FLOW).params(Map.of("script", "act-false")).build(),
-          Map.of()).isSuccess());
-      assertTrue(actHandler.execute(
-          ActionDefinition.builder().actionId("3").type(ActionType.FLOW).params(Map.of("script", "act-nil")).build(),
-          Map.of()).isSuccess());
-      assertFalse(actHandler.execute(
-          ActionDefinition.builder().actionId("4").type(ActionType.FLOW).build(),
-          Map.of()).isSuccess());
+      assertTrue(
+          actHandler
+              .execute(
+                  ActionDefinition.builder()
+                      .actionId("1")
+                      .type(ActionType.FLOW)
+                      .params(Map.of("script", "act-true"))
+                      .build(),
+                  null)
+              .isSuccess());
+      assertFalse(
+          actHandler
+              .execute(
+                  ActionDefinition.builder()
+                      .actionId("2")
+                      .type(ActionType.FLOW)
+                      .params(Map.of("script", "act-false"))
+                      .build(),
+                  Map.of())
+              .isSuccess());
+      assertTrue(
+          actHandler
+              .execute(
+                  ActionDefinition.builder()
+                      .actionId("3")
+                      .type(ActionType.FLOW)
+                      .params(Map.of("script", "act-nil"))
+                      .build(),
+                  Map.of())
+              .isSuccess());
+      assertFalse(
+          actHandler
+              .execute(
+                  ActionDefinition.builder().actionId("4").type(ActionType.FLOW).build(), Map.of())
+              .isSuccess());
 
       SchemeConditionEvaluator condEval =
           new SchemeConditionEvaluator(scripts, rt, ConditionType.LLM, Set.of("m1"));
       assertEquals(ConditionType.LLM, condEval.supportedType());
       assertEquals(Set.of("m1"), condEval.supportedMachineIds());
 
-      ConditionResult c1 = condEval.evaluate(
-          ConditionDefinition.builder().conditionId("c1").type(ConditionType.LLM).expression("cond-bool").build(),
-          null);
+      ConditionResult c1 =
+          condEval.evaluate(
+              ConditionDefinition.builder()
+                  .conditionId("c1")
+                  .type(ConditionType.LLM)
+                  .expression("cond-bool")
+                  .build(),
+              null);
       assertFalse(c1.isSatisfied());
 
-      ConditionResult c2 = condEval.evaluate(
-          ConditionDefinition.builder().conditionId("c2").type(ConditionType.LLM).params(Map.of("script", "cond-branch")).build(),
-          Map.of());
+      ConditionResult c2 =
+          condEval.evaluate(
+              ConditionDefinition.builder()
+                  .conditionId("c2")
+                  .type(ConditionType.LLM)
+                  .params(Map.of("script", "cond-branch"))
+                  .build(),
+              Map.of());
       assertTrue(c2.isSatisfied());
       assertEquals("FAST", c2.getMatchedBranch());
       assertEquals("gold", c2.getExtractedData().get("tier"));
 
       assertThrows(
           IllegalArgumentException.class,
-          () -> condEval.evaluate(ConditionDefinition.builder().conditionId("c3").type(ConditionType.LLM).build(), Map.of()));
+          () ->
+              condEval.evaluate(
+                  ConditionDefinition.builder().conditionId("c3").type(ConditionType.LLM).build(),
+                  Map.of()));
     }
   }
 

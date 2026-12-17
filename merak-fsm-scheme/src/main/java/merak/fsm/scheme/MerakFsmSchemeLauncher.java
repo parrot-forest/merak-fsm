@@ -23,8 +23,10 @@ public final class MerakFsmSchemeLauncher {
     String source = Files.readString(entry, StandardCharsets.UTF_8);
     SchemeScriptRegistry scripts = new SchemeScriptRegistry();
     try (SchemeFsmRuntime runtime = new SchemeFsmRuntime()) {
-      NativeLibrary fsmLib = MerakFsmSchemeLibrary.create(FsmEngineRegistry.shared(), scripts, runtime);
-      try (Engine engine = new Engine(System.out::print, Map.of(), List.of(fsmLib), ResourceLimits.DEFAULT)) {
+      NativeLibrary fsmLib =
+          MerakFsmSchemeLibrary.create(FsmEngineRegistry.shared(), scripts, runtime);
+      try (Engine engine =
+          new Engine(System.out::print, Map.of(), List.of(fsmLib), ResourceLimits.DEFAULT)) {
         engine.evaluate(entry.getFileName().toString(), source);
       }
     }

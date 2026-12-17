@@ -15,8 +15,8 @@ import parrot.lang.scheme.NativeLibrary;
 import parrot.lang.scheme.ResourceLimits;
 
 /**
- * Loads and executes the actual on-disk example files in {@code merak-fsm/examples/scheme/}
- * ({@code order-flow.sexp}, {@code order-flow-dsl.ss}, {@code host-drive-fsm.ss}) to eliminate
+ * Loads and executes the actual on-disk example files in {@code merak-fsm/examples/scheme/} ({@code
+ * order-flow.sexp}, {@code order-flow-dsl.ss}, {@code host-drive-fsm.ss}) to eliminate
  * documentation/example drift.
  */
 class ExampleFilesVerificationTest {
@@ -64,9 +64,11 @@ class ExampleFilesVerificationTest {
       // 2) L1 RESTRICTED_PURE: examples/scheme/order-flow-dsl.ss + deterministic SHA-256 snapshot
       String dslSrc = Files.readString(dir.resolve("order-flow-dsl.ss"), StandardCharsets.UTF_8);
       var snap1 =
-          SchemeFsmConfigLoader.snapshot("order-flow-dsl.ss", dslSrc, EngineSecurityPolicy.restrictedPure());
+          SchemeFsmConfigLoader.snapshot(
+              "order-flow-dsl.ss", dslSrc, EngineSecurityPolicy.restrictedPure());
       var snap2 =
-          SchemeFsmConfigLoader.snapshot("order-flow-dsl.ss", dslSrc, EngineSecurityPolicy.restrictedPure());
+          SchemeFsmConfigLoader.snapshot(
+              "order-flow-dsl.ss", dslSrc, EngineSecurityPolicy.restrictedPure());
       assertEquals(snap1.sha256(), snap2.sha256());
 
       var pipelineMachine =
@@ -77,15 +79,25 @@ class ExampleFilesVerificationTest {
               scripts,
               runtime);
       pipelineMachine.create("DOC-1", new LinkedHashMap<>());
-      assertEquals("REVIEWED", pipelineMachine.formatState(pipelineMachine.fire("DOC-1", "p1", "SUBMIT", Map.of()).getToState()));
-      assertEquals("APPROVED", pipelineMachine.formatState(pipelineMachine.fire("DOC-1", "p2", "APPROVE", Map.of()).getToState()));
-      assertEquals("PUBLISHED", pipelineMachine.formatState(pipelineMachine.fire("DOC-1", "p3", "PUBLISH", Map.of()).getToState()));
+      assertEquals(
+          "REVIEWED",
+          pipelineMachine.formatState(
+              pipelineMachine.fire("DOC-1", "p1", "SUBMIT", Map.of()).getToState()));
+      assertEquals(
+          "APPROVED",
+          pipelineMachine.formatState(
+              pipelineMachine.fire("DOC-1", "p2", "APPROVE", Map.of()).getToState()));
+      assertEquals(
+          "PUBLISHED",
+          pipelineMachine.formatState(
+              pipelineMachine.fire("DOC-1", "p3", "PUBLISH", Map.of()).getToState()));
 
       // 3) Pure Scheme host script: examples/scheme/host-drive-fsm.ss
       String hostSrc = Files.readString(dir.resolve("host-drive-fsm.ss"), StandardCharsets.UTF_8);
       StringBuilder stdout = new StringBuilder();
       NativeLibrary fsmLib = MerakFsmSchemeLibrary.create(registry, scripts, runtime);
-      try (Engine hostEngine = new Engine(stdout::append, Map.of(), List.of(fsmLib), ResourceLimits.DEFAULT)) {
+      try (Engine hostEngine =
+          new Engine(stdout::append, Map.of(), List.of(fsmLib), ResourceLimits.DEFAULT)) {
         hostEngine.evaluate("host-drive-fsm.ss", hostSrc);
       }
       assertTrue(stdout.toString().contains("SHIPPED"), "host-drive-fsm.ss output: " + stdout);

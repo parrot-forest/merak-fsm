@@ -21,15 +21,21 @@ class Wave1FsmSecurityRedTeamTest {
   @Test
   void schemeFsmRuntimeBlocksFileIoAndReallyCancelsInfiniteLoop() {
     SchemeScriptRegistry scripts = new SchemeScriptRegistry();
-    scripts.register("evil-lib", "(import (rnrs files)) (define (execute-action m c) '((ok . #t)))");
-    scripts.register("evil-rnrs", "(import (rnrs)) (define (execute-action m c) (file-exists? \"/etc/passwd\"))");
-    scripts.register("spin", "(import (rnrs base)) (define (execute-action m c) (let loop () (loop)))");
+    scripts.register(
+        "evil-lib", "(import (rnrs files)) (define (execute-action m c) '((ok . #t)))");
+    scripts.register(
+        "evil-rnrs",
+        "(import (rnrs)) (define (execute-action m c) (file-exists? \"/etc/passwd\"))");
+    scripts.register(
+        "spin", "(import (rnrs base)) (define (execute-action m c) (let loop () (loop)))");
 
     try (SchemeFsmRuntime rt =
-        new SchemeFsmRuntime(10_000_000L, Duration.ofMillis(150), ResourceLimits.DEFAULT, List.of())) {
-      Source.Error libErr = assertThrows(
-          Source.Error.class,
-          () -> rt.invokeFunction(scripts.resolve("evil-lib"), "execute-action", List.of()));
+        new SchemeFsmRuntime(
+            10_000_000L, Duration.ofMillis(150), ResourceLimits.DEFAULT, List.of())) {
+      Source.Error libErr =
+          assertThrows(
+              Source.Error.class,
+              () -> rt.invokeFunction(scripts.resolve("evil-lib"), "execute-action", List.of()));
       assertEquals("security:library-denied", libErr.code);
 
       assertThrows(
@@ -48,14 +54,17 @@ class Wave1FsmSecurityRedTeamTest {
   }
 
   @Test
-  void scriptRegistryBlocksSymlinkEscapeAndConfigLoaderBlocksL0SchemeAstAndUnknownTypes(@TempDir Path dir)
-      throws Exception {
+  void scriptRegistryBlocksSymlinkEscapeAndConfigLoaderBlocksL0SchemeAstAndUnknownTypes(
+      @TempDir Path dir) throws Exception {
     Path allowed = dir.resolve("allowed");
     Path outside = dir.resolve("outside");
     Files.createDirectories(allowed);
     Files.createDirectories(outside);
     Path secret = outside.resolve("secret.ss");
-    Files.writeString(secret, "(import (rnrs base)) (define (execute-action m c) '((ok . #t)))", StandardCharsets.UTF_8);
+    Files.writeString(
+        secret,
+        "(import (rnrs base)) (define (execute-action m c) '((ok . #t)))",
+        StandardCharsets.UTF_8);
     Files.createSymbolicLink(allowed.resolve("sym.ss"), secret);
 
     SchemeScriptRegistry scripts = new SchemeScriptRegistry().allowScriptDirectory(allowed);
@@ -79,7 +88,8 @@ class Wave1FsmSecurityRedTeamTest {
               + " (transitions ((from . A) (to . B) (event . \"go\") (condition (type . typo-cond)))))";
       assertThrows(
           IllegalArgumentException.class,
-          () -> SchemeFsmConfigLoader.loadDatum("bad-cond.sexp", unknownCond, registry, scripts, rt));
+          () ->
+              SchemeFsmConfigLoader.loadDatum("bad-cond.sexp", unknownCond, registry, scripts, rt));
     }
   }
 }

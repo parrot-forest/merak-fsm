@@ -11,7 +11,9 @@ import parrot.lang.scheme.EngineSecurityPolicy;
 import parrot.lang.scheme.Reader;
 import parrot.lang.scheme.Value;
 
-/** Wave 4 verification for merak-fsm-parrot: +datum wrapAsyncReply/Error & isolated executor drain. */
+/**
+ * Wave 4 verification for merak-fsm-parrot: +datum wrapAsyncReply/Error & isolated executor drain.
+ */
 class Wave4FsmParrotHardeningTest {
 
   @Test

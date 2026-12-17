@@ -45,7 +45,9 @@ public final class FsmSchemeCodec {
         List<Value> entries = new ArrayList<>(map.size());
         for (Map.Entry<?, ?> entry : map.entrySet()) {
           String key = String.valueOf(entry.getKey());
-          entries.add(new Value.Pair(new Value.Sym(key), toScheme(entry.getValue(), depth + 1, visiting), false));
+          entries.add(
+              new Value.Pair(
+                  new Value.Sym(key), toScheme(entry.getValue(), depth + 1, visiting), false));
         }
         return Value.list(entries, false);
       } finally {
@@ -162,7 +164,9 @@ public final class FsmSchemeCodec {
     Map<String, Object> map = new LinkedHashMap<>();
     map.put("instance-id", instance.getInstanceId());
     map.put("machine-id", instance.getMachineId());
-    map.put("state", instance.getCurrentState() == null ? null : stateName.apply(instance.getCurrentState()));
+    map.put(
+        "state",
+        instance.getCurrentState() == null ? null : stateName.apply(instance.getCurrentState()));
     map.put("status", instance.getStatus() == null ? null : instance.getStatus().name());
     map.put("version", instance.getVersion());
     map.put("context", instance.getContext() == null ? Map.of() : instance.getContext());
@@ -178,7 +182,9 @@ public final class FsmSchemeCodec {
     map.put("transitioned", result.isTransitioned());
     map.put("completed", result.isCompleted());
     map.put("duplicate", result.isDuplicate());
-    map.put("from-state", result.getFromState() == null ? null : stateName.apply(result.getFromState()));
+    map.put(
+        "from-state",
+        result.getFromState() == null ? null : stateName.apply(result.getFromState()));
     map.put("to-state", result.getToState() == null ? null : stateName.apply(result.getToState()));
     map.put("outputs", result.getOutputs() == null ? List.of() : result.getOutputs());
     map.put("error", result.getErrorMessage());

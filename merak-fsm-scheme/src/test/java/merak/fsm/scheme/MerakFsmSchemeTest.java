@@ -52,23 +52,33 @@ class MerakFsmSchemeTest {
           StateMachineBuilder.<OrderState, Map<String, Object>>create("orders", OrderState.class)
               .conditionEvaluator(new SchemeConditionEvaluator(scripts, runtime))
               .actionHandler(new SchemeActionHandler(scripts, runtime))
-              .state(OrderState.INIT).initial().end()
-              .state(OrderState.PAID).end()
-              .state(OrderState.DONE).finalState().end()
+              .state(OrderState.INIT)
+              .initial()
+              .end()
+              .state(OrderState.PAID)
+              .end()
+              .state(OrderState.DONE)
+              .finalState()
+              .end()
               .transition(OrderState.INIT, OrderState.PAID)
-                  .event("pay")
-                  .when(ConditionDefinition.builder()
+              .event("pay")
+              .when(
+                  ConditionDefinition.builder()
                       .conditionId("c1")
                       .type(ConditionType.COMPOSITE)
                       .expression("check-risk")
                       .build())
-                  .action(ActionDefinition.builder()
+              .action(
+                  ActionDefinition.builder()
                       .actionId("a1")
                       .type(ActionType.FIXED)
                       .handlerRef("scheme.charge-order")
                       .build())
-                  .end()
-              .transition(OrderState.PAID, OrderState.DONE).event("ship").always().end()
+              .end()
+              .transition(OrderState.PAID, OrderState.DONE)
+              .event("ship")
+              .always()
+              .end()
               .build();
 
       // Low risk, within limit -> succeeds
@@ -109,33 +119,36 @@ class MerakFsmSchemeTest {
             + "    (context-updates . ((paid . #t)))\n"
             + "    (outputs . (\"paid-receipt\"))))\n");
 
-    try (SchemeFsmRuntime runtime = new SchemeFsmRuntime(
-        1_000_000L, Duration.ofSeconds(5), ResourceLimits.DEFAULT, List.of())) {
+    try (SchemeFsmRuntime runtime =
+        new SchemeFsmRuntime(
+            1_000_000L, Duration.ofSeconds(5), ResourceLimits.DEFAULT, List.of())) {
       NativeLibrary fsmLib = MerakFsmSchemeLibrary.create(registry, scripts, runtime);
 
-      String program = ""
-          + "(import (rnrs) (merak fsm))\n"
-          + "(define m\n"
-          + "  (fsm-define\n"
-          + "    '((id . \"scheme-orders\")\n"
-          + "      (states . ((INIT . initial) (PAID . normal) (DONE . final)))\n"
-          + "      (transitions .\n"
-          + "        (((from . INIT) (to . PAID) (event . \"pay\")\n"
-          + "          (condition . ((type . scheme) (script . \"nested-cond\")))\n"
-          + "          (action . ((type . scheme) (script . \"nested-action\"))))\n"
-          + "         ((from . PAID) (to . DONE) (event . \"ship\")))))))\n"
-          + "(fsm-create m \"o-1\" '((risk-score . 10) (amount . 99)))\n"
-          + "(define r1 (fsm-fire m \"o-1\" \"e-1\" \"pay\" '()))\n"
-          + "(define rdup (fsm-fire m \"o-1\" \"e-1\" \"pay\" '()))\n"
-          + "(define r2 (fsm-fire m \"o-1\" \"e-2\" \"ship\" '()))\n"
-          + "(define snap (fsm-get (fsm-lookup \"scheme-orders\") \"o-1\"))\n"
-          + "(list (cdr (assoc 'to-state r1))\n"
-          + "      (cdr (assoc 'duplicate rdup))\n"
-          + "      (cdr (assoc 'completed r2))\n"
-          + "      (cdr (assoc 'state snap))\n"
-          + "      (cdr (assoc 'paid (cdr (assoc 'context snap)))))\n";
+      String program =
+          ""
+              + "(import (rnrs) (merak fsm))\n"
+              + "(define m\n"
+              + "  (fsm-define\n"
+              + "    '((id . \"scheme-orders\")\n"
+              + "      (states . ((INIT . initial) (PAID . normal) (DONE . final)))\n"
+              + "      (transitions .\n"
+              + "        (((from . INIT) (to . PAID) (event . \"pay\")\n"
+              + "          (condition . ((type . scheme) (script . \"nested-cond\")))\n"
+              + "          (action . ((type . scheme) (script . \"nested-action\"))))\n"
+              + "         ((from . PAID) (to . DONE) (event . \"ship\")))))))\n"
+              + "(fsm-create m \"o-1\" '((risk-score . 10) (amount . 99)))\n"
+              + "(define r1 (fsm-fire m \"o-1\" \"e-1\" \"pay\" '()))\n"
+              + "(define rdup (fsm-fire m \"o-1\" \"e-1\" \"pay\" '()))\n"
+              + "(define r2 (fsm-fire m \"o-1\" \"e-2\" \"ship\" '()))\n"
+              + "(define snap (fsm-get (fsm-lookup \"scheme-orders\") \"o-1\"))\n"
+              + "(list (cdr (assoc 'to-state r1))\n"
+              + "      (cdr (assoc 'duplicate rdup))\n"
+              + "      (cdr (assoc 'completed r2))\n"
+              + "      (cdr (assoc 'state snap))\n"
+              + "      (cdr (assoc 'paid (cdr (assoc 'context snap)))))\n";
 
-      try (Engine engine = new Engine(text -> {}, Map.of(), List.of(fsmLib), ResourceLimits.DEFAULT)) {
+      try (Engine engine =
+          new Engine(text -> {}, Map.of(), List.of(fsmLib), ResourceLimits.DEFAULT)) {
         Engine.Result result = engine.evaluate("fsm-demo.ss", program);
         assertEquals("(\"PAID\" #t #t \"DONE\" #t)", Engine.write(result.value));
       }

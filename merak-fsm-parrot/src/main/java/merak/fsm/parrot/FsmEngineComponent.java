@@ -27,8 +27,8 @@ import parrot.protocol.jvm.ComponentSpi;
  *
  * <p>Owns an isolated bounded {@link FsmBlockingExecutor} (cleaned up on {@link PostStop}),
  * supports {@code BridgeAsk}, {@code BridgeDeliver}, {@code BridgeTell} (including async error
- * propagation when {@code replyTo} + {@code correlationId} are present), graceful
- * {@link #parrotDrain()}, and fail-closed per-deployment machine whitelisting.
+ * propagation when {@code replyTo} + {@code correlationId} are present), graceful {@link
+ * #parrotDrain()}, and fail-closed per-deployment machine whitelisting.
  */
 public final class FsmEngineComponent implements ComponentSpi {
   private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -90,7 +90,10 @@ public final class FsmEngineComponent implements ComponentSpi {
                             .submit(
                                 () ->
                                     FsmWireCodec.dispatch(
-                                        registry, allowedMachines, deliver.typeKey(), deliver.payload()))
+                                        registry,
+                                        allowedMachines,
+                                        deliver.typeKey(),
+                                        deliver.payload()))
                             .whenComplete(
                                 (reply, err) -> {
                                   if (err == null) {
@@ -99,7 +102,9 @@ public final class FsmEngineComponent implements ComponentSpi {
                                         && outbound.isPresent()) {
                                       boolean isDatum =
                                           reply.typeKey() != null
-                                              && reply.typeKey().endsWith(FsmWireCodec.DATUM_SUFFIX);
+                                              && reply
+                                                  .typeKey()
+                                                  .endsWith(FsmWireCodec.DATUM_SUFFIX);
                                       byte[] wrapped =
                                           FsmWireCodec.wrapAsyncReply(
                                               reply.correlationId(),
@@ -141,7 +146,9 @@ public final class FsmEngineComponent implements ComponentSpi {
                                         && outbound.isPresent()) {
                                       boolean isDatum =
                                           reply.typeKey() != null
-                                              && reply.typeKey().endsWith(FsmWireCodec.DATUM_SUFFIX);
+                                              && reply
+                                                  .typeKey()
+                                                  .endsWith(FsmWireCodec.DATUM_SUFFIX);
                                       byte[] wrapped =
                                           FsmWireCodec.wrapAsyncReply(
                                               reply.correlationId(),
@@ -162,13 +169,15 @@ public final class FsmEngineComponent implements ComponentSpi {
                                     FsmWireCodec.peekAsyncMeta(tell.typeKey(), tell.payload())
                                         .ifPresent(
                                             meta -> {
-                                              FsmWireCodec.WireErrorException wire = asWireError(err);
+                                              FsmWireCodec.WireErrorException wire =
+                                                  asWireError(err);
                                               byte[] wrappedErr =
                                                   FsmWireCodec.wrapAsyncError(
                                                       meta.correlationId(), wire, meta.isDatum());
                                               String replyTypeKey =
                                                   meta.isDatum()
-                                                      ? FsmWireCodec.TYPE_REPLY + FsmWireCodec.DATUM_SUFFIX
+                                                      ? FsmWireCodec.TYPE_REPLY
+                                                          + FsmWireCodec.DATUM_SUFFIX
                                                       : FsmWireCodec.TYPE_REPLY;
                                               outbound
                                                   .get()

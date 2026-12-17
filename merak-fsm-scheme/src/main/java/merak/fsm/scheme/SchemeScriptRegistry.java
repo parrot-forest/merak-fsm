@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import parrot.lang.scheme.Engine;
 import parrot.lang.scheme.EngineSecurityPolicy;
@@ -33,7 +32,10 @@ public final class SchemeScriptRegistry {
   private volatile Path allowedScriptDirectory = null;
 
   public record ScriptEntry(
-      String id, String source, Engine.CompiledProgram compiled, EngineSecurityPolicy compiledPolicy) {
+      String id,
+      String source,
+      Engine.CompiledProgram compiled,
+      EngineSecurityPolicy compiledPolicy) {
     public ScriptEntry(String id, String source, Engine.CompiledProgram compiled) {
       this(id, source, compiled, null);
     }
@@ -52,7 +54,9 @@ public final class SchemeScriptRegistry {
     this.compilePolicy = Objects.requireNonNull(compilePolicy, "compilePolicy");
   }
 
-  /** Explicitly enables or disables inline {@code (...)} script resolution (default {@code false}). */
+  /**
+   * Explicitly enables or disables inline {@code (...)} script resolution (default {@code false}).
+   */
   public SchemeScriptRegistry allowInlineScripts(boolean allow) {
     this.allowInlineScripts = allow;
     return this;
@@ -77,10 +81,12 @@ public final class SchemeScriptRegistry {
     Engine.CompiledProgram compiled = null;
     try {
       EngineSecurityPolicy effective = compilePolicy.isUnrestricted() ? null : compilePolicy;
-      Engine.CompiledProgram candidate = Engine.compile(id + ".ss", source, Map.of(), List.of(), effective);
+      Engine.CompiledProgram candidate =
+          Engine.compile(id + ".ss", source, Map.of(), List.of(), effective);
       if (candidate.isShareable()) compiled = candidate;
     } catch (RuntimeException ignored) {
-      // Fall back to fresh evaluation so syntax/security/runtime errors surface through normal handling.
+      // Fall back to fresh evaluation so syntax/security/runtime errors surface through normal
+      // handling.
     }
     scripts.put(id, new ScriptEntry(id, source, compiled, compiled == null ? null : compilePolicy));
   }
@@ -89,7 +95,8 @@ public final class SchemeScriptRegistry {
     Objects.requireNonNull(file, "file");
     long size = Files.size(file);
     if (size > MAX_SCRIPT_FILE_BYTES) {
-      throw new IllegalArgumentException("Scheme script exceeds max size of " + MAX_SCRIPT_FILE_BYTES + " bytes");
+      throw new IllegalArgumentException(
+          "Scheme script exceeds max size of " + MAX_SCRIPT_FILE_BYTES + " bytes");
     }
     register(id, Files.readString(file, StandardCharsets.UTF_8));
   }
@@ -136,28 +143,34 @@ public final class SchemeScriptRegistry {
       Path raw = Path.of(requestedPath);
       Path resolved = raw.isAbsolute() ? raw.normalize() : canonicalBase.resolve(raw).normalize();
       if (!resolved.startsWith(canonicalBase)) {
-        throw new IllegalArgumentException("Scheme script path escapes allowed directory: " + requestedPath);
+        throw new IllegalArgumentException(
+            "Scheme script path escapes allowed directory: " + requestedPath);
       }
       Path rel = canonicalBase.relativize(resolved);
       Path cursor = canonicalBase;
       for (Path segment : rel) {
         cursor = cursor.resolve(segment);
         if (Files.isSymbolicLink(cursor)) {
-          throw new IllegalArgumentException("Scheme script path must not traverse symbolic links: " + requestedPath);
+          throw new IllegalArgumentException(
+              "Scheme script path must not traverse symbolic links: " + requestedPath);
         }
       }
-      BasicFileAttributes attrs = Files.readAttributes(resolved, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+      BasicFileAttributes attrs =
+          Files.readAttributes(resolved, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
       if (!attrs.isRegularFile()) {
-        throw new IllegalArgumentException("Scheme script path is not a regular file: " + requestedPath);
+        throw new IllegalArgumentException(
+            "Scheme script path is not a regular file: " + requestedPath);
       }
       if (attrs.size() > MAX_SCRIPT_FILE_BYTES) {
-        throw new IllegalArgumentException("Scheme script exceeds max size of " + MAX_SCRIPT_FILE_BYTES + " bytes");
+        throw new IllegalArgumentException(
+            "Scheme script exceeds max size of " + MAX_SCRIPT_FILE_BYTES + " bytes");
       }
       return Files.readString(resolved, StandardCharsets.UTF_8);
     } catch (IllegalArgumentException bad) {
       throw bad;
     } catch (IOException error) {
-      throw new IllegalArgumentException("Unknown or unreadable Scheme FSM script reference: " + requestedPath, error);
+      throw new IllegalArgumentException(
+          "Unknown or unreadable Scheme FSM script reference: " + requestedPath, error);
     }
   }
 }
