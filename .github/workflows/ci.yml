@@ -18,10 +18,10 @@ jobs:
           distribution: temurin
           java-version: ${{ matrix.java }}
           cache: maven
-      - run: ./mvnw -B -ntp -s .mvn/public-settings.xml -Pquality verify
+      - run: mvn -B -ntp -s .mvn/public-settings.xml -Pquality verify
       - run: python3 -m unittest discover -s scripts -p 'test_*.py'
         if: matrix.java == '17'
-      - run: ./mvnw -B -ntp -s .mvn/public-settings.xml -Psbom -DskipTests verify
+      - run: mvn -B -ntp -s .mvn/public-settings.xml -Psbom -DskipTests verify
         if: matrix.java == '17'
       - run: python3 scripts/check-dependencies.py
         if: matrix.java == '17'
