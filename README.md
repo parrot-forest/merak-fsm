@@ -131,6 +131,14 @@ Requires JDK 17+ (includes Maven Wrapper 3.9.9):
 
 ---
 
+## Contributing
+
+Contributions are welcome through pull requests against `main`. Please open an issue first for
+larger changes so the design can be discussed. Every commit must carry a verifiable author identity
+(`git config user.name` / `user.email`), and `./tools/verify.sh` must pass locally before you push.
+
+---
+
 ## Changelog & License
 
 - **Changelog**: See [CHANGELOG.md](CHANGELOG.md).

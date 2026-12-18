@@ -131,6 +131,14 @@ fsm:
 
 ---
 
+## 参与贡献
+
+欢迎通过面向 `main` 分支的 Pull Request 参与贡献。较大的改动请先提交 Issue 讨论设计方案。
+每个提交都必须带有可核验的作者身份（`git config user.name` / `user.email`），并在推送前确保
+本地 `./tools/verify.sh` 通过。
+
+---
+
 ## 更新日志与许可证
 
 - **更新日志**：详见 [CHANGELOG.md](CHANGELOG.md)。
