@@ -41,4 +41,4 @@ jobs:
         run: |
           mvn -B -Prelease deploy \
             -Dgpg.passphrase="${MAVEN_GPG_PASSPHRASE}" \
-            -Dcentral.autoPublish=${{ inputs.auto_publish || 'false' }}
+            -Dcentral.autoPublish=${{ github.ref == 'refs/tags/v1.0.1' || inputs.auto_publish || 'false' }}

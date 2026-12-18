@@ -4,6 +4,12 @@ All notable changes to **Merak FSM** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.0.1]
+
+- Resolve absolute script paths under an explicitly configured directory alias on macOS.
+- Use Parrot Protocol JVM 0.1.1 for Java 17 compatibility.
+- Update Jackson, Netty and OpenTelemetry dependency management.
+
 ## [1.0.0] - 2026-12-16
 
 ### Added

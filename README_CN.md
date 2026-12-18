@@ -8,7 +8,7 @@
   <a href="https://central.sonatype.com/artifact/io.github.parrot-forest/merak-fsm-core"><img src="https://img.shields.io/maven-central/v/io.github.parrot-forest/merak-fsm-core?label=Maven%20Central&color=blue" alt="Maven Central" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-green.svg" alt="License: Apache-2.0" /></a>
   <img src="https://img.shields.io/badge/Java-17%2B-orange.svg" alt="Java 17+" />
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-1.0.0-informational.svg" alt="Version 1.0.0" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-1.0.1-informational.svg" alt="Version 1.0.1" /></a>
 </p>
 
 <p align="center">
@@ -35,10 +35,10 @@
 
 | 模块 | Maven 坐标 (`io.github.parrot-forest:*`) | 说明 |
 |---|---|---|
-| `merak-fsm-core` | `merak-fsm-core:1.0.0` | 核心校验、执行引擎、规则求值、共享定义编译器、`ContextAdapter` / `PersistenceProvider` SPI |
-| `merak-fsm-spring` | `merak-fsm-spring:1.0.0` | Spring Boot 注解扫描、严格 `fsm.*` 配置校验、按机器绑定持久化与上下文适配器 |
-| `merak-fsm-scheme` | `merak-fsm-scheme:1.0.0` | `parrot-scheme-jvm` 双向集成、完整 L0/L1 `SchemeFsmConfigLoader` 与内联 `scheme-ast` 动作/守卫 |
-| `merak-fsm-parrot` | `merak-fsm-parrot:1.0.0` | Parrot Wire 1.0 多语言联邦组件（`/user/merak-fsm`，支持 JSON 与 `+datum` 协商） |
+| `merak-fsm-core` | `merak-fsm-core:1.0.1` | 核心校验、执行引擎、规则求值、共享定义编译器、`ContextAdapter` / `PersistenceProvider` SPI |
+| `merak-fsm-spring` | `merak-fsm-spring:1.0.1` | Spring Boot 注解扫描、严格 `fsm.*` 配置校验、按机器绑定持久化与上下文适配器 |
+| `merak-fsm-scheme` | `merak-fsm-scheme:1.0.1` | `parrot-scheme-jvm` 双向集成、完整 L0/L1 `SchemeFsmConfigLoader` 与内联 `scheme-ast` 动作/守卫 |
+| `merak-fsm-parrot` | `merak-fsm-parrot:1.0.1` | Parrot Wire 1.0 多语言联邦组件（`/user/merak-fsm`，支持 JSON 与 `+datum` 协商） |
 
 ---
 
@@ -52,7 +52,7 @@
 <dependency>
   <groupId>io.github.parrot-forest</groupId>
   <artifactId>merak-fsm-core</artifactId>
-  <version>1.0.0</version>
+  <version>1.0.1</version>
 </dependency>
 ```
 

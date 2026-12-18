@@ -8,7 +8,7 @@
   <a href="https://central.sonatype.com/artifact/io.github.parrot-forest/merak-fsm-core"><img src="https://img.shields.io/maven-central/v/io.github.parrot-forest/merak-fsm-core?label=Maven%20Central&color=blue" alt="Maven Central" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-green.svg" alt="License: Apache-2.0" /></a>
   <img src="https://img.shields.io/badge/Java-17%2B-orange.svg" alt="Java 17+" />
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-1.0.0-informational.svg" alt="Version 1.0.0" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-1.0.1-informational.svg" alt="Version 1.0.1" /></a>
 </p>
 
 <p align="center">
@@ -35,10 +35,10 @@
 
 | Module | Maven Coordinates (`io.github.parrot-forest:*`) | Description |
 |---|---|---|
-| `merak-fsm-core` | `merak-fsm-core:1.0.0` | Validation, execution engine, rule evaluator, shared definition compiler, `ContextAdapter` & `PersistenceProvider` SPI |
-| `merak-fsm-spring` | `merak-fsm-spring:1.0.0` | Spring Boot annotation scanning, strict `fsm.*` configuration binding, per-machine persistence & context bindings |
-| `merak-fsm-scheme` | `merak-fsm-scheme:1.0.0` | Bidirectional `parrot-scheme-jvm` integration, full L0/L1 `SchemeFsmConfigLoader`, and inline `scheme-ast` actions/guards |
-| `merak-fsm-parrot` | `merak-fsm-parrot:1.0.0` | Parrot Wire 1.0 polyglot component (`/user/merak-fsm`, JSON and `+datum` negotiation) |
+| `merak-fsm-core` | `merak-fsm-core:1.0.1` | Validation, execution engine, rule evaluator, shared definition compiler, `ContextAdapter` & `PersistenceProvider` SPI |
+| `merak-fsm-spring` | `merak-fsm-spring:1.0.1` | Spring Boot annotation scanning, strict `fsm.*` configuration binding, per-machine persistence & context bindings |
+| `merak-fsm-scheme` | `merak-fsm-scheme:1.0.1` | Bidirectional `parrot-scheme-jvm` integration, full L0/L1 `SchemeFsmConfigLoader`, and inline `scheme-ast` actions/guards |
+| `merak-fsm-parrot` | `merak-fsm-parrot:1.0.1` | Parrot Wire 1.0 polyglot component (`/user/merak-fsm`, JSON and `+datum` negotiation) |
 
 ---
 
@@ -52,7 +52,7 @@ Add `merak-fsm-core` for standalone Java applications (or replace with `merak-fs
 <dependency>
   <groupId>io.github.parrot-forest</groupId>
   <artifactId>merak-fsm-core</artifactId>
-  <version>1.0.0</version>
+  <version>1.0.1</version>
 </dependency>
 ```
 

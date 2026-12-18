@@ -142,6 +142,10 @@ public final class SchemeScriptRegistry {
       Path canonicalBase = baseDir.toRealPath();
       Path raw = Path.of(requestedPath);
       Path resolved = raw.isAbsolute() ? raw.normalize() : canonicalBase.resolve(raw).normalize();
+      // The configured root may have a platform alias, such as /var on macOS.
+      if (resolved.startsWith(baseDir)) {
+        resolved = canonicalBase.resolve(baseDir.relativize(resolved));
+      }
       if (!resolved.startsWith(canonicalBase)) {
         throw new IllegalArgumentException(
             "Scheme script path escapes allowed directory: " + requestedPath);
